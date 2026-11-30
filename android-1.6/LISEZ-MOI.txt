@@ -1,0 +1,1 @@
+Fichiers pour fabriquer la version Android 1.6 (copie de www/index.html et des icônes). À retirer avant de fusionner dans main.
