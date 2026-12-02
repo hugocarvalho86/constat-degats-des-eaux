@@ -924,7 +924,7 @@ const PREAVIS={
    post:()=>`<div id="pinfo">${preavisInfo()}</div>`},
   {t:'Envoi de la lettre',fields:[
    {k:'mode',l:'Comment allez-vous la remettre ?',ty:'radio',o:[['lrar','Lettre recommandée avec accusé de réception'],['main','En main propre, contre signature'],['cdj','Par commissaire de justice']]},
-   {k:'recep',l:'Date à laquelle le propriétaire la recevra (prévue)',ty:'date',h:'En recommandé, c’est la date de première présentation : comptez 2 à 3 jours après l’envoi. En main propre, c’est la date de remise.'},
+   {k:'recep',l:'Date à laquelle le propriétaire la recevra (prévue)',ty:'date',h:'En recommandé, c’est le jour où le propriétaire reçoit vraiment la lettre, pas celui de l’avis de passage. Comptez une marge, puis refaites le calcul avec la date de l’avis de réception. En main propre, c’est la date de remise.'},
    {k:'newadr',l:'Votre future adresse',ty:'text',h:'Facultatif : pour la restitution du dépôt de garantie.'}],
    post:()=>`<div id="pinfo2">${preavisInfo()}</div>`,live:['recep'],liveFn:()=>{const c=$('#pinfo2');if(c)c.innerHTML=preavisInfo()}},
   {t:'Vous, le locataire',fields:SENDER()},
