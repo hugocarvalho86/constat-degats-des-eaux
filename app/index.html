@@ -365,7 +365,7 @@ const DSTEPS=[
   {k:'recit',l:'Que s’est-il passé ?',ty:'area',big:1,h:'Décrivez simplement, dans l’ordre : ce que vous avez constaté et, si vous le savez, comment c’est arrivé.'},
   {k:'effr',l:'Y a-t-il eu effraction ?',ty:'radio',o:YN,if:isVol},
   {k:'effrdesc',l:'Comment ? (porte forcée, fenêtre brisée, serrure arrachée…)',ty:'text',if:x=>isVol(x)&&x.effr==='oui',sub:1},
-  {k:'plainte',l:'Avez-vous déposé plainte ?',ty:'radio',o:YN,if:needPlainte,h:'Au commissariat, à la gendarmerie ou en ligne (pré-plainte). L’assureur demandera le récépissé.'},
+  {k:'plainte',l:'Avez-vous déposé plainte ?',ty:'radio',o:YN,if:needPlainte,h:'Au commissariat, à la gendarmerie, ou en ligne si l’auteur est inconnu. L’assureur demandera le récépissé.'},
   {row:[{k:'pdate',l:'Date de la plainte',ty:'date'},{k:'pno',l:'N° de procès-verbal',ty:'text'}],if:x=>needPlainte(x)&&x.plainte==='oui',sub:1},
   {k:'pou',l:'Commissariat ou gendarmerie',ty:'text',if:x=>needPlainte(x)&&x.plainte==='oui',sub:1},
   {k:'pompiers',l:'Les pompiers sont-ils intervenus ?',ty:'radio',o:YN,if:x=>x.type==='incendie'},
