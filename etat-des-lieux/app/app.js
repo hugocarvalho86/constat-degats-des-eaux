@@ -39,6 +39,76 @@ const CATALOG=[
  {id:'insalubre',t:'Signaler un logement insalubre',s:'Lettre à la mairie avec photos, mairie trouvée automatiquement'},
  {id:'ast',t:'Autorisation de sortie du territoire',s:'Cerfa 15646*01 — enfant mineur qui voyage sans ses parents'}
 ];
+/* Accueil façon vitfix.fr : documents rangés par thème + mots-clés de la recherche (sans accents, en minuscules) */
+const CATS=[
+ ['Logement',['preavis','depot','edl','travaux','insalubre','heberg']],
+ ['Argent et banque',['dette','echeancier','fraude','frais','sepa']],
+ ['Achats, abonnements et factures',['retract','conformite','colis','resil','energie']],
+ ['Litiges et attestations',['temoin','demeure','honneur','procu']],
+ ['Administrations',['recours','fps']],
+ ['Famille, travail et voyages',['ast','demission','vol','animal']]
+];
+const KW={
+ temoin:'temoignage temoin proces tribunal juge prudhommes divorce separation garde enfant voisin accident cerfa 11527 justice plainte',
+ demeure:'mise en demeure impaye payer argent rembourser dette facture artisan travaux voisinage bruit livraison litige relance avocat recommande caution remboursement loyer loyers locataire bailleur retard huissier commissaire justice salaire employeur courrier',
+ dette:'pret argent emprunt preter rembourser remboursement mensualite famille ami particulier somme reconnaissance',
+ animal:'chien chat chiot chaton vente don vendre donner cession animal puce identification icad veterinaire certificat',
+ heberg:'hebergement heberger loger domicile adresse mairie prefecture caf titre sejour justificatif habite chez certificat',
+ retract:'retractation annuler commande achat internet en ligne demarchage 14 jours rembourser changer avis abonnement remboursement rembourse amazon cdiscount courrier modele',
+ resil:'resiliation resilier abonnement box internet mobile telephone forfait assurance mutuelle salle sport contrat arreter habitation auto voiture moto sante portable orange sfr free bouygues sosh red canal netflix streaming gym fitness club courrier modele',
+ vol:'avion vol retard annule annulation compagnie aerienne aeroport indemnisation 600 euros passager voyage rembourser remboursement billet',
+ preavis:'preavis depart locataire quitter logement bail proprietaire bailleur demenagement loyer 1 mois 3 mois zone tendue proprio appartement appart maison location hlm social demenager demenage courrier modele',
+ travaux:'travaux reparation proprietaire bailleur chauffage humidite moisissure fuite eau logement loyer locataire decence proprio appartement appart maison location hlm social demenager demenage degat degats eaux infiltration chaude ballon chauffe radiateur panne volet fenetre electricite plomberie toiture',
+ energie:'facture electricite gaz eau edf engie compteur releve estimation erreur energie mediateur rembourser remboursement',
+ colis:'colis perdu abime casse livraison transporteur vendeur commande poste chronopost colissimo mondial relay rembourser remboursement recu jamais non livre amazon vinted leboncoin cdiscount ups dhl dpd relais',
+ procu:'procuration autoriser mandat retirer colis document recommande representer proche',
+ fps:'stationnement amende pv parking contravention forfait post stationnement fps mairie contester rapo voiture',
+ fraude:'fraude carte bancaire paiement non autorise piratage arnaque banque remboursement opposition cb bleue visa mastercard volee vole vol perdue escroquerie escroc phishing hameconnage sms faux conseiller debit inconnu',
+ honneur:'attestation sur l honneur declaration domicile situation dossier mention legale',
+ recours:'caf cpam france travail pole emploi recours contester decision trop percu remise dette allocation aide apl rsa chomage secu securite sociale ameli assurance maladie indemnites journalieres msa prime activite aah',
+ conformite:'garantie panne produit defectueux reparation remplacement vendeur deux ans 2 ans electromenager telephone conformite rembourser remboursement portable smartphone amazon cdiscount sav frigo refrigerateur lave linge machine laver vaisselle four cuisiniere television tv ordinateur console casse defaut constructeur',
+ sepa:'prelevement sepa mandat revoquer arreter stopper banque remboursement abonnement',
+ depot:'depot garantie caution restitution rendre locataire proprietaire bailleur etat des lieux retenue sortie rembourser remboursement proprio appartement appart maison location hlm logement social demenager demenage',
+ edl:'etat des lieux entree sortie logement location locataire proprietaire pieces photos compteurs cles inventaire proprio appartement appart maison hlm social demenager demenage',
+ demission:'demission demissionner travail emploi salarie cdi employeur patron preavis quitter courrier modele',
+ frais:'frais bancaires banque commission intervention agios rejet incident decouvert rembourser remboursement',
+ echeancier:'delai paiement echeancier etaler payer plusieurs fois impots facture loyer hopital dette difficultes impaye impayes retard arriere credit',
+ insalubre:'logement insalubre indigne mairie signalement humidite moisissure nuisibles cafards punaises danger hygiene proprio hlm rats rat souris courrier modele',
+ ast:'autorisation sortie territoire enfant mineur voyage etranger parents cerfa 15646 ecole colonie'
+};
+const plain=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'`-]/g,' ').toLowerCase();
+/* Sources officielles (exigence Google Play : lien vers la source des informations publiques) — vérifiées le 24/11/2026 */
+const SP='https://www.service-public.gouv.fr/particuliers/vosdroits/',LF='https://www.legifrance.gouv.fr/codes/';
+const SOURCES={
+ temoin:['Modèle d’attestation de témoin (Cerfa 11527*03)',SP+'R11307','service-public.gouv.fr'],
+ demeure:['La mise en demeure (Code civil, art. 1344 et suivants)',LF+'section_lc/LEGITEXT000006070721/LEGISCTA000032035269/','legifrance.gouv.fr'],
+ dette:['Reconnaissance de dette entre particuliers',SP+'F2975','service-public.gouv.fr'],
+ heberg:['Attestation d’hébergement',SP+'R39697','service-public.gouv.fr'],
+ animal:['Vendre ou donner un chien ou un chat',SP+'F34329','service-public.gouv.fr'],
+ retract:['Achat à distance : droit de rétractation',SP+'F10485','service-public.gouv.fr'],
+ resil:['Résilier un contrat à tacite reconduction',SP+'F33991','service-public.gouv.fr'],
+ vol:['Droits des passagers aériens (règlement UE 261/2004)','https://europa.eu/youreurope/citizens/travel/passenger-rights/air/index_fr.htm','europa.eu'],
+ preavis:['Préavis du locataire (bail d’habitation)',SP+'F1168','service-public.gouv.fr'],
+ travaux:['Travaux à la charge du propriétaire',SP+'F31699','service-public.gouv.fr'],
+ energie:['Médiateur national de l’énergie',SP+'F20820','service-public.gouv.fr'],
+ colis:['Achat à distance : livraison',SP+'F10037','service-public.gouv.fr'],
+ procu:['La procuration (Code civil, art. 1984)',LF+'article_lc/LEGIARTI000006445236','legifrance.gouv.fr'],
+ fps:['Forfait post-stationnement et recours',SP+'F34440','service-public.gouv.fr'],
+ fraude:['Fraude à la carte bancaire',SP+'F31324','service-public.gouv.fr'],
+ honneur:['Attestation sur l’honneur',SP+'R31806','service-public.gouv.fr'],
+ recours:['Contester une décision d’un organisme social',SP+'F2500','service-public.gouv.fr'],
+ conformite:['Garantie légale de conformité',SP+'F11094','service-public.gouv.fr'],
+ sepa:['Prélèvement bancaire : révocation et remboursement',SP+'F20752','service-public.gouv.fr'],
+ depot:['Dépôt de garantie d’un logement loué',SP+'F31269','service-public.gouv.fr'],
+ demission:['Démission d’un salarié',SP+'F2883','service-public.gouv.fr'],
+ frais:['Incidents de paiement et frais bancaires',SP+'F18777','service-public.gouv.fr'],
+ echeancier:['Délais de paiement (Code civil, art. 1343-5)',LF+'article_lc/LEGIARTI000032035267','legifrance.gouv.fr'],
+ ast:['Autorisation de sortie du territoire',SP+'F1359','service-public.gouv.fr'],
+ edl:['État des lieux d’un bail d’habitation',SP+'F31270','service-public.gouv.fr'],
+ insalubre:['Habitat insalubre ou indigne',SP+'F16158','service-public.gouv.fr']
+};
+const srcA=s=>`<a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a> (${s[2]})`;
+const srcHTML=id=>SOURCES[id]?`<p class="indep">Source officielle : ${srcA(SOURCES[id])}</p>`:'';
 const ICON='<svg width="22" height="26" viewBox="0 0 100 120" aria-hidden="true"><path d="M14 4h52l22 22v86a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" fill="none" stroke="currentColor" stroke-width="8"/><path d="M26 66l10 10 20-22" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /* ================= Outils communs ================= */
@@ -926,7 +996,7 @@ const PREAVIS={
    post:()=>`<div id="pinfo">${preavisInfo()}</div>`},
   {t:'Envoi de la lettre',fields:[
    {k:'mode',l:'Comment allez-vous la remettre ?',ty:'radio',o:[['lrar','Lettre recommandée avec accusé de réception'],['main','En main propre, contre signature'],['cdj','Par commissaire de justice']]},
-   {k:'recep',l:'Date à laquelle le propriétaire la recevra (prévue)',ty:'date',h:'En recommandé, c’est la date de première présentation : comptez 2 à 3 jours après l’envoi. En main propre, c’est la date de remise.'},
+   {k:'recep',l:'Date à laquelle le propriétaire la recevra (prévue)',ty:'date',h:'En recommandé, c’est le jour où le propriétaire reçoit vraiment la lettre, pas celui de l’avis de passage. Comptez une marge, puis refaites le calcul avec la date de l’avis de réception. En main propre, c’est la date de remise.'},
    {k:'newadr',l:'Votre future adresse',ty:'text',h:'Facultatif : pour la restitution du dépôt de garantie.'}],
    post:()=>`<div id="pinfo2">${preavisInfo()}</div>`,live:['recep'],liveFn:()=>{const c=$('#pinfo2');if(c)c.innerHTML=preavisInfo()}},
   {t:'Vous, le locataire',fields:SENDER()},
@@ -1586,11 +1656,16 @@ const INSALUBRE={
  maxPh:10,phLabels:[],phIntro:()=>`<p>Photographiez chaque problème de près et de loin : moisissures, infiltrations, installation électrique, fissures, nuisibles… Les photos sont ajoutées à la fin du PDF (10 au maximum). Elles sont souvent décisives.</p>`,
  phBtn:n=>n?'Ajouter une photo':'Photographier le premier problème',
  steps:[
-  {t:'Avant de commencer',pre:()=>`<div class="note"><p><b>À quoi sert ce document ?</b> À signaler à la <b>mairie</b> (service hygiène ou logement) un logement qui met en danger la santé ou la sécurité de ses occupants : humidité, moisissures, électricité dangereuse, absence de chauffage, nuisibles…</p></div>
+  {t:'Avant de commencer',pre:()=>`<div class="note">${ONLY?`<p><b>Application indépendante</b>, éditée par Vitfix : elle n’est ni éditée ni validée par l’administration et ne représente aucun organisme public.</p>`:''}<p><b>Sources officielles</b> : les informations de cette appli sont tirées de ces sites publics.</p><ul>
+  <li>Habitat insalubre ou indigne : <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F16158" target="_blank" rel="noopener">service-public.gouv.fr/<wbr>particuliers/<wbr>vosdroits/<wbr>F16158</a></li>
+  <li>Logement décent (obligations du propriétaire) : <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F2042" target="_blank" rel="noopener">service-public.gouv.fr/<wbr>particuliers/<wbr>vosdroits/<wbr>F2042</a></li>
+  <li>Service public de signalement (sans lien avec cette appli) : <a href="${SL_URL}" target="_blank" rel="noopener">signal-logement.beta.gouv.fr</a></li>
+  <li>Coordonnées des mairies : <a href="https://lannuaire.service-public.gouv.fr/" target="_blank" rel="noopener">lannuaire.service-public.gouv.fr</a></li></ul></div>
+ <div class="note"><p><b>À quoi sert ce document ?</b> À signaler à la <b>mairie</b> (service hygiène ou logement) un logement qui met en danger la santé ou la sécurité de ses occupants : humidité, moisissures, électricité dangereuse, absence de chauffage, nuisibles…</p></div>
  <div class="note warn"><ul>
   <li><b>Danger immédiat</b> (odeur de gaz, fils électriques à nu, plafond qui s’effondre) : appelez le <b>18</b> ou le <b>112</b>.</li>
   <li>Si vous êtes locataire, écrivez d’abord au propriétaire pour lui demander les travaux${ONLY?'':' (document « Demande de travaux au propriétaire »)'} ; <b>continuez à payer votre loyer</b>.</li>
-  <li>Si vous touchez une aide au logement, signalez aussi la situation à la CAF ou à la MSA : l’aide peut être conservée pendant les travaux.</li></ul></div>${ONLY?`<p class="indep"><b>Application indépendante</b>, éditée par Vitfix. Elle n’est ni éditée ni validée par l’administration. Vos informations restent sur votre appareil : rien n’est envoyé sans votre action.${NATIVE?'':` <a href="../confidentialite.html">Politique de confidentialité</a> · <a href="../../publicite-et-cookies/">Publicité et cookies</a> · <a href="#" id="fcchoix" onclick="try{if(window.vfCookies)vfCookies();else googlefc.callbackQueue.push(googlefc.showRevocationMessage)}catch(e){location.href='../../publicite-et-cookies/'};return false">Gérer mes choix de cookies</a>`}</p>`:''}`,fields:[]},
+  <li>Si vous touchez une aide au logement, signalez aussi la situation à la CAF ou à la MSA : l’aide peut être conservée pendant les travaux.</li></ul></div>${ONLY?`<p class="indep">Vos informations restent sur votre appareil : rien n’est envoyé sans votre action.${NATIVE?'':` <a href="../confidentialite.html">Politique de confidentialité</a> · <a href="../../publicite-et-cookies/">Publicité et cookies</a> · <a href="#" id="fcchoix" onclick="try{if(window.vfCookies)vfCookies();else googlefc.callbackQueue.push(googlefc.showRevocationMessage)}catch(e){location.href='../../publicite-et-cookies/'};return false">Gérer mes choix de cookies</a>`}</p>`:''}`,fields:[]},
   {t:'Le logement',fields:[
    {k:'logadr',l:'Adresse du logement',ty:'text'},
    {row:[{k:'logcp',l:'Code postal',ty:'tel'},{k:'logville',l:'Commune',ty:'text'}]},
@@ -2194,7 +2269,7 @@ const edlSteps=()=>{
   <p style="margin-top:6px">À la sortie, en plus : la nouvelle adresse ou le lieu d’hébergement du locataire, la date de l’état des lieux d’entrée et les évolutions de l’état de chaque pièce depuis l’entrée (décret n° 2016-382, art. 2).</p></details>
  <details class="note"><summary><b>Et s’il n’y a pas d’état des lieux ?</b></summary><p>La partie qui a fait obstacle à l’établissement de l’état des lieux ne peut pas invoquer la présomption de l’article 1731 du Code civil (loi du 6 juillet 1989, art. 3-2). Selon service-public.fr, si le locataire a refusé ou si personne ne l’a demandé, le logement est présumé reçu en bon état ; si le bailleur a refusé malgré une mise en demeure, c’est à lui de prouver le bon état.</p></details>
  <div class="note"><p>L’état des lieux d’entrée est enregistré <b>sur cet appareil seulement</b>${NATIVE?'':' (dans ce navigateur)'}, pour préparer la sortie. ${NATIVE?'Désinstaller l’appli ou effacer ses données':'Effacer les données de navigation de ce site'} le supprime : gardez toujours le PDF.</p></div>
- ${ONLY?`<p class="indep"><b>Application indépendante</b>, éditée par Vitfix. Elle n’est ni éditée ni validée par l’administration. Vos informations restent sur votre téléphone : rien n’est envoyé sans votre action.</p>`:''}`});
+ ${ONLY?`<p class="indep"><b>Application indépendante</b>, éditée par Vitfix. Elle n’est ni éditée ni validée par l’administration. Vos informations restent sur votre appareil : rien n’est envoyé sans votre action.</p>`:''}`});
  S.push({t:'Type d’état des lieux',fields:[
   {k:'phase',l:'État des lieux',ty:'radio',o:[['entree','D’entrée (remise des clés)'],['sortie','De sortie (restitution des clés)']]},
   {k:'meuble',l:'Le logement est loué',ty:'radio',o:[['vide','Vide (non meublé)'],['meuble','Meublé']]},
@@ -2277,12 +2352,12 @@ function edlSendNote(){
  const to=edlEmails();return `<div class="note"><p><b>Chaque partie doit recevoir son exemplaire maintenant.</b> « Envoyer à toutes les parties » prépare un mail avec le PDF joint${to.length?` pour : ${esc(to.join(', '))}`:' : indiquez les mails des parties aux étapes précédentes'}. Sans mail, enregistrez le PDF et transmettez-le tout de suite.</p></div>`}
 function edlRecapAfter(){
  let h='';
- if(!edlS())h+=`<div class="note" style="margin-top:12px"><p><b>Compléter l’état des lieux d’entrée :</b> le locataire peut demander au bailleur de le compléter dans les 10 jours qui suivent, et pour le chauffage pendant le premier mois de la période de chauffe. Si le bailleur refuse de le compléter, le locataire peut saisir la commission départementale de conciliation (loi du 6 juillet 1989, art. 3-2).</p><p>Gardez le PDF : l’appli conserve aussi cet état des lieux sur ce téléphone pour préparer la sortie (sans les signatures).</p></div>`;
+ if(!edlS())h+=`<div class="note" style="margin-top:12px"><p><b>Compléter l’état des lieux d’entrée :</b> le locataire peut demander au bailleur de le compléter dans les 10 jours qui suivent, et pour le chauffage pendant le premier mois de la période de chauffe. Si le bailleur refuse de le compléter, le locataire peut saisir la commission départementale de conciliation (loi du 6 juillet 1989, art. 3-2).</p><p>Gardez le PDF : l’appli conserve aussi cet état des lieux sur cet appareil pour préparer la sortie (sans les signatures).</p></div>`;
  if(edlS()&&d.bail!=='mobilite'){const c=d.remise||d.edlDate,cf=edlConf(),sup=d.remise?'':' (calculé à partir de la date de l’état des lieux, en supposant que les clés ont été rendues ce jour-là)';
   const ici=!c?'':cf==='oui'?` ; ici, aucune évolution n’a été relevée : au plus tard le <b>${esc(frLong(addMonths(c,1)))}</b>${sup}`:cf==='non'?` ; ici, des évolutions sont relevées : au plus tard le <b>${esc(frLong(addMonths(c,2)))}</b>${sup}`
    :` ; ici, l’appli n’a pas pu tout comparer : le <b>${esc(frLong(addMonths(c,1)))}</b> si la sortie est conforme à l’entrée, le <b>${esc(frLong(addMonths(c,2)))}</b> sinon${sup}`;
   h+=`<div class="note" style="margin-top:12px"><p><b>Dépôt de garantie</b></p><p>Délai de restitution : <b>1 mois</b> à compter de la remise des clés si l’état des lieux de sortie est conforme à celui d’entrée, <b>2 mois</b> sinon${ici}. Le locataire indique sa nouvelle adresse. En cas de retard, la somme due est majorée de 10 % du loyer mensuel hors charges pour chaque mois de retard commencé. Dans un immeuble collectif, le bailleur peut garder une provision de 20 % au plus jusqu’à l’arrêté annuel des comptes (loi du 6 juillet 1989, art. 22).</p>
- ${canDepot()?`<button type="button" class="btn pri" id="todepot" style="width:100%;margin-top:8px">Réclamer mon dépôt de garantie</button><p style="font-size:13px;color:var(--mute);margin-top:6px">Ouvre la lettre « Restitution du dépôt de garantie », déjà remplie avec cet état des lieux (rien ne quitte votre téléphone).</p>`:''}</div>`}
+ ${canDepot()?`<button type="button" class="btn pri" id="todepot" style="width:100%;margin-top:8px">Réclamer mon dépôt de garantie</button><p style="font-size:13px;color:var(--mute);margin-top:6px">Ouvre la lettre « Restitution du dépôt de garantie », déjà remplie avec cet état des lieux (rien ne quitte votre appareil).</p>`:''}</div>`}
  if(edlS())h+=`<div class="note" style="margin-top:12px"><p><b>En cas de désaccord</b> pour un litige de 5 000 € au plus : une démarche amiable (commission départementale de conciliation, conciliateur de justice ou médiateur ; pas de commission en bail mobilité) est obligatoire avant de saisir le juge des contentieux de la protection, dans les 3 ans qui suivent l’apparition du litige.</p></div>`;
  return h;
 }
@@ -2664,7 +2739,7 @@ function quota(on){let q=document.getElementById('quota');if(!on){if(q)q.remove(
 const save=()=>{if(!doc)return;try{localStorage.setItem(doc.key,JSON.stringify(d));quota(false)}catch(e){quota(true)}};
 const ONLY=window.ATTEST_ONLY&&DOCS[window.ATTEST_ONLY]?window.ATTEST_ONLY:null;
 const EXTRA=ONLY?[].concat(window.ATTEST_ONLY_EXTRA||[]).filter(x=>DOCS[x]&&x!==ONLY):[];
-{const v=ONLY||new URLSearchParams(location.search).get('doc')||localStorage.getItem('attest_view');if(DOCS[v])open(v)}
+{const v=ONLY||new URLSearchParams(location.search).get('doc')||(ONLY?null:localStorage.getItem('attest_view2'));if(DOCS[v])open(v)}
 
 const sigHTML=hint=>`<div class="f"><span class="lab">Votre signature</span><canvas class="sig" id="sigT"></canvas><div class="sigbar"><span>${hint}</span><button type="button" class="link" data-clear="sig">Effacer</button></div></div>`;
 function fieldHTML(f){
@@ -2679,14 +2754,40 @@ function fieldHTML(f){
  return `<div class="f${f.sub?' sub':''}">${lab}${inner}${f.h?`<small>${f.h}</small>`:''}</div>`;
 }
 function homeHTML(){
- return `<div class="docs">${CATALOG.map(c=>`<button type="button" class="doc" ${c.soon?'disabled':`data-open="${c.id}"`}><span class="ico">${ICON}</span><span><b>${esc(c.t)}</b><span>${esc(c.s)}</span></span>${c.soon?'<i>Bientôt</i>':''}</button>`).join('')}</div>
- <p class="indep"><b>Application indépendante</b>, éditée par Vitfix. Elle n’est ni éditée ni validée par l’administration française. Les formulaires officiels et leurs notices sont disponibles gratuitement sur service-public.fr. Cette application ne remplace pas le conseil d’un avocat.</p>${Ads.hasPrivacy()?'<p class="indep"><button type="button" class="link" id="adpriv">Choix de confidentialité (publicités)</button></p>':''}`;
+ const byId=Object.fromEntries(CATALOG.map(c=>[c.id,c])),seen=new Set(CATS.flatMap(x=>x[1]));
+ const groups=CATS.map(([n,ids])=>[n,ids.map(i=>byId[i]).filter(Boolean)]).concat([['Autres documents',CATALOG.filter(c=>!seen.has(c.id))]]).filter(g=>g[1].length);
+ const card=c=>`<button type="button" class="card" ${c.soon?'disabled':`data-open="${c.id}"`} data-q="${esc(' '+qWords(c.t+' '+c.s+' '+(KW[c.id]||'')).join(' '))}"><h3>${esc(c.t)}</h3><span>${esc(c.s)}</span>${c.soon?'<i>Bientôt</i>':''}</button>`;
+ return `<div id="cards">${groups.map(([n,l])=>`<section class="cat"><h2>${esc(n)}</h2><div class="cards">${l.map(card).join('')}</div></section>`).join('')}</div>
+ <div class="noresult" id="noresult" hidden><p><b>Aucun document ne correspond à votre recherche.</b></p><p>Essayez un autre mot : « loyer », « banque », « travail », « voisin »… ou <button type="button" class="link" id="qclear">voir tous les documents</button>.</p></div>
+ <p class="indep"><b>Application indépendante</b>, éditée par Vitfix. Elle n’est ni éditée ni validée par l’administration française. Les formulaires officiels et leurs notices sont disponibles gratuitement sur service-public.fr. Cette application ne remplace pas le conseil d’un avocat.</p>
+ <details class="indep"><summary><b>Sources officielles</b></summary><p>Les informations de l’appli sont tirées de ces sources publiques :</p><ul>${CATALOG.filter(c=>SOURCES[c.id]&&!c.soon).map(c=>`<li>${esc(c.t)} : ${srcA(SOURCES[c.id])}</li>`).join('')}</ul></details>${Ads.hasPrivacy()?'<p class="indep"><button type="button" class="link" id="adpriv">Choix de confidentialité (publicités)</button></p>':''}`;
+}
+/* Recherche de l'accueil : chaque mot utile tapé doit être le DÉBUT d'un mot du titre, de la description ou des mots-clés
+   (« demen » trouve « demenagement », mais « chat » ne trouve pas « achat »). Les petits mots et les mots génériques
+   (« mon », « de », « formulaire », « modèle », « lettre »…) sont ignorés, pour qu'une phrase dictée fonctionne. */
+const qWords=s=>plain(s).replace(/[^a-z0-9]+/g,' ').split(' ').filter(Boolean);
+const QSTOP=new Set('a au aux c ce ces d de des du en et j je l la le les m ma me mes moi mon n ne ou par pas pour qu que qui s sa se ses son sur t ta te tes ton un une votre vos notre nos leur avec chez comment faire fait veux voudrais besoin aide modele modeles formulaire formulaires lettre lettres courrier courriers document documents exemple gratuit gratuite'.split(' '));
+function filterHome(){
+ const qi=$('#q'),box=$('#cards');if(!qi||!box)return;
+ const words=qWords(qi.value).filter(w=>!QSTOP.has(w)).map(w=>w.length>3?w.replace(/s$/,''):w);
+ let n=0;
+ box.querySelectorAll('.cat').forEach(sec=>{let k=0;
+  sec.querySelectorAll('.card').forEach(c=>{const hay=c.dataset.q,ok=words.every(w=>hay.includes(' '+w));c.hidden=!ok;if(ok)k++});
+  sec.hidden=!k;n+=k});
+ const nr=$('#noresult');if(nr)nr.hidden=!!n;
+ const qn=$('#qn');if(qn)qn.textContent=words.length?(n?`${n} document${n>1?'s':''} trouvé${n>1?'s':''}`:'Aucun document trouvé'):'';
+}
+if($('#q')){
+ $('#q').addEventListener('input',()=>{filterHome();const t=$('main').offsetTop-$('#hsearch').offsetHeight;if(window.scrollY>t)window.scrollTo({top:t})});
+ $('#q').addEventListener('keydown',e=>{if(e.key==='Escape'){e.target.value='';filterHome()}else if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+ document.addEventListener('click',e=>{if(e.target.closest('#qclear')){$('#q').value='';filterHome();$('#q').focus()}});
 }
 function render(){
- try{localStorage.setItem('attest_view',view)}catch(e){}
+ try{if(!ONLY)localStorage.setItem('attest_view2',view)}catch(e){}
  const home=view==='home';
  $('#home').hidden=home;$('#progw').hidden=home;$('#nav').hidden=home;
- if(home){$('#title').textContent='Attestations faciles';$('#sub').textContent='Vos documents remplis pas à pas, signés et envoyés en PDF';$('#dots').innerHTML='';$('#view').innerHTML=homeHTML();window.scrollTo({top:0});return}
+ const hs=$('#hsearch');if(hs)hs.hidden=!home;document.body.classList.toggle('is-home',home);
+ if(home){$('#title').textContent='Attestations faciles';$('#sub').textContent='Vos documents remplis pas à pas, signés et envoyés en PDF';$('#dots').innerHTML='';$('#view').innerHTML=homeHTML();filterHome();window.scrollTo({top:0});return}
  let S=doc.steps;if(cur>S.length-1)cur=S.length-1;if(cur<0)cur=0;S=doc.steps;const s=S[cur];d._step=cur;save();
  $('#title').textContent=doc.title;$('#sub').textContent=doc.sub;
  $('#bar').style.width=((cur+1)/S.length*100)+'%';
@@ -2696,6 +2797,7 @@ function render(){
  h+=s.fields.map(fieldHTML).join('');
  if(s.post)h+=s.post();
  if(s.recap)h+=recapHTML();
+ if(cur===0&&view!=='insalubre')h+=srcHTML(view);
  $('#view').innerHTML=`<form class="step" id="step" autocomplete="on">${h}</form>`;
  $('#step').addEventListener('submit',e=>e.preventDefault());
  $('#prev').textContent=cur===0?(ONLY&&view===ONLY?'Précédent':ONLY?'Retour':'Documents'):'Précédent';$('#prev').disabled=false;
@@ -2786,7 +2888,7 @@ async function sendMail(bytes,parts,dialog){
  const {to,subj,body}=parts;
  if(NATIVE){const pre=await nativeSend(bytes,parts,dialog);return pre||!to?'Mail prêt avec le PDF joint : vérifiez puis envoyez.':'Dans le mail, saisissez le destinataire : <b>'+esc(to)+'</b>'}
  const file=new File([bytes],doc.fname(),{type:'application/pdf'});
- if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:subj,text:body,files:[file]});return to?'Destinataire à saisir : <b>'+esc(to)+'</b>':'Partagé.'}
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({title:subj,text:body,files:[file]});return to?'Destinataire à saisir : <b>'+esc(to)+'</b>':'Partagé.'}catch(e){if(cancelled(e)&&!/NotAllowed/i.test(String(e&&e.name)))throw e}}
  webDownload(bytes);
  const href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;location.href=href;
  return `PDF téléchargé. <a href="${href}">Ouvrir le mail prêt à envoyer</a> puis joignez-y le PDF.`;
@@ -2811,7 +2913,7 @@ render();
 Ads.init();
 IDB.all().then(a=>{photos=(a||[]).sort((x,y)=>x.t-y.t);if(doc&&doc.maxPh){const s=doc.steps[cur];if(s.recap||s.photos)render()}}).catch(()=>{});
 window.addEventListener('resize',()=>{if(doc)(doc.steps[cur].pads||[]).forEach(([id,k])=>setupPad(id,k))});
-if(NATIVE&&CAP.Plugins.App)CAP.Plugins.App.addListener('backButton',()=>{if(view==='home')CAP.Plugins.App.exitApp();else if(cur>0){cur--;render()}else goHome()});
+if(NATIVE&&CAP.Plugins.App)CAP.Plugins.App.addListener('backButton',()=>{const qi=$('#q');if(view==='home'&&qi&&qi.value){qi.value='';filterHome()}else if(view==='home')CAP.Plugins.App.exitApp();else if(cur>0){cur--;render()}else goHome()});
 if(NATIVE&&CAP.Plugins.SplashScreen)CAP.Plugins.SplashScreen.hide();
 window.__attest={build:(id,model)=>{open(id);return DOCS[id].build(model)},letter:()=>letter(),edl:{diff:()=>edlDiff(),arch:()=>edlArch(),reminders:()=>reminders(),state:()=>({view,cur,d})}};
 }
