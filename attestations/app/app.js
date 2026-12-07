@@ -4,7 +4,8 @@ const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlat
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean1=s=>String(s||'').replace(/\s+/g,' ').trim();
-const today=new Date().toISOString().slice(0,10);
+const localISO=(t=new Date())=>{t=new Date(t);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+const today=localISO();
 const fr=v=>{if(!v)return'';const[y,m,dd]=v.split('-');return `${dd}/${m}/${y}`};
 const YN=[['oui','Oui'],['non','Non']];
 const INK=()=>PDFLib.rgb(0.04,0.16,0.45);
@@ -31,12 +32,83 @@ const CATALOG=[
  {id:'conformite',t:'Garantie légale de conformité',s:'Produit en panne : réparation ou remplacement par le vendeur, 2 ans'},
  {id:'sepa',t:'Arrêter un prélèvement',s:'Révoquer un mandat SEPA, se faire rembourser un prélèvement'},
  {id:'depot',t:'Restitution du dépôt de garantie',s:'1 ou 2 mois après la remise des clés : date limite et majoration calculées'},
+ {id:'edl',t:'État des lieux d’entrée ou de sortie',s:'Pièce par pièce, photos, compteurs, clés, signature de chacun ; sortie comparée à l’entrée'},
  {id:'demission',t:'Lettre de démission',s:'Salarié en CDI : préavis, dispense, remise en main propre ou recommandé'},
  {id:'frais',t:'Réclamation pour frais bancaires',s:'Commissions d’intervention, rejets, agios : plafonds légaux rappelés'},
  {id:'echeancier',t:'Demande de délai de paiement',s:'Impôts, facture, loyer, hôpital : un échéancier calculé à proposer'},
  {id:'insalubre',t:'Signaler un logement insalubre',s:'Lettre à la mairie avec photos, mairie trouvée automatiquement'},
  {id:'ast',t:'Autorisation de sortie du territoire',s:'Cerfa 15646*01 — enfant mineur qui voyage sans ses parents'}
 ];
+/* Accueil façon vitfix.fr : documents rangés par thème + mots-clés de la recherche (sans accents, en minuscules) */
+const CATS=[
+ ['Logement',['preavis','depot','edl','travaux','insalubre','heberg']],
+ ['Argent et banque',['dette','echeancier','fraude','frais','sepa']],
+ ['Achats, abonnements et factures',['retract','conformite','colis','resil','energie']],
+ ['Litiges et attestations',['temoin','demeure','honneur','procu']],
+ ['Administrations',['recours','fps']],
+ ['Famille, travail et voyages',['ast','demission','vol','animal']]
+];
+const KW={
+ temoin:'temoignage temoin proces tribunal juge prudhommes divorce separation garde enfant voisin accident cerfa 11527 justice plainte',
+ demeure:'mise en demeure impaye payer argent rembourser dette facture artisan travaux voisinage bruit livraison litige relance avocat recommande caution remboursement loyer loyers locataire bailleur retard huissier commissaire justice salaire employeur courrier',
+ dette:'pret argent emprunt preter rembourser remboursement mensualite famille ami particulier somme reconnaissance',
+ animal:'chien chat chiot chaton vente don vendre donner cession animal puce identification icad veterinaire certificat',
+ heberg:'hebergement heberger loger domicile adresse mairie prefecture caf titre sejour justificatif habite chez certificat',
+ retract:'retractation annuler commande achat internet en ligne demarchage 14 jours rembourser changer avis abonnement remboursement rembourse amazon cdiscount courrier modele',
+ resil:'resiliation resilier abonnement box internet mobile telephone forfait assurance mutuelle salle sport contrat arreter habitation auto voiture moto sante portable orange sfr free bouygues sosh red canal netflix streaming gym fitness club courrier modele',
+ vol:'avion vol retard annule annulation compagnie aerienne aeroport indemnisation 600 euros passager voyage rembourser remboursement billet',
+ preavis:'preavis depart locataire quitter logement bail proprietaire bailleur demenagement loyer 1 mois 3 mois zone tendue proprio appartement appart maison location hlm social demenager demenage courrier modele',
+ travaux:'travaux reparation proprietaire bailleur chauffage humidite moisissure fuite eau logement loyer locataire decence proprio appartement appart maison location hlm social demenager demenage degat degats eaux infiltration chaude ballon chauffe radiateur panne volet fenetre electricite plomberie toiture',
+ energie:'facture electricite gaz eau edf engie compteur releve estimation erreur energie mediateur rembourser remboursement',
+ colis:'colis perdu abime casse livraison transporteur vendeur commande poste chronopost colissimo mondial relay rembourser remboursement recu jamais non livre amazon vinted leboncoin cdiscount ups dhl dpd relais',
+ procu:'procuration autoriser mandat retirer colis document recommande representer proche',
+ fps:'stationnement amende pv parking contravention forfait post stationnement fps mairie contester rapo voiture',
+ fraude:'fraude carte bancaire paiement non autorise piratage arnaque banque remboursement opposition cb bleue visa mastercard volee vole vol perdue escroquerie escroc phishing hameconnage sms faux conseiller debit inconnu',
+ honneur:'attestation sur l honneur declaration domicile situation dossier mention legale',
+ recours:'caf cpam france travail pole emploi recours contester decision trop percu remise dette allocation aide apl rsa chomage secu securite sociale ameli assurance maladie indemnites journalieres msa prime activite aah',
+ conformite:'garantie panne produit defectueux reparation remplacement vendeur deux ans 2 ans electromenager telephone conformite rembourser remboursement portable smartphone amazon cdiscount sav frigo refrigerateur lave linge machine laver vaisselle four cuisiniere television tv ordinateur console casse defaut constructeur',
+ sepa:'prelevement sepa mandat revoquer arreter stopper banque remboursement abonnement',
+ depot:'depot garantie caution restitution rendre locataire proprietaire bailleur etat des lieux retenue sortie rembourser remboursement proprio appartement appart maison location hlm logement social demenager demenage',
+ edl:'etat des lieux entree sortie logement location locataire proprietaire pieces photos compteurs cles inventaire proprio appartement appart maison hlm social demenager demenage',
+ demission:'demission demissionner travail emploi salarie cdi employeur patron preavis quitter courrier modele',
+ frais:'frais bancaires banque commission intervention agios rejet incident decouvert rembourser remboursement',
+ echeancier:'delai paiement echeancier etaler payer plusieurs fois impots facture loyer hopital dette difficultes impaye impayes retard arriere credit',
+ insalubre:'logement insalubre indigne mairie signalement humidite moisissure nuisibles cafards punaises danger hygiene proprio hlm rats rat souris courrier modele',
+ ast:'autorisation sortie territoire enfant mineur voyage etranger parents cerfa 15646 ecole colonie'
+};
+const plain=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'`-]/g,' ').toLowerCase();
+/* Sources officielles (exigence Google Play : lien vers la source des informations publiques) — vérifiées le 24/11/2026 */
+const SP='https://www.service-public.gouv.fr/particuliers/vosdroits/',LF='https://www.legifrance.gouv.fr/codes/';
+const SOURCES={
+ temoin:['Modèle d’attestation de témoin (Cerfa 11527*03)',SP+'R11307','service-public.gouv.fr'],
+ demeure:['La mise en demeure (Code civil, art. 1344 et suivants)',LF+'section_lc/LEGITEXT000006070721/LEGISCTA000032035269/','legifrance.gouv.fr'],
+ dette:['Reconnaissance de dette entre particuliers',SP+'F2975','service-public.gouv.fr'],
+ heberg:['Attestation d’hébergement',SP+'R39697','service-public.gouv.fr'],
+ animal:['Vendre ou donner un chien ou un chat',SP+'F34329','service-public.gouv.fr'],
+ retract:['Achat à distance : droit de rétractation',SP+'F10485','service-public.gouv.fr'],
+ resil:['Résilier un contrat à tacite reconduction',SP+'F33991','service-public.gouv.fr'],
+ vol:['Droits des passagers aériens (règlement UE 261/2004)','https://europa.eu/youreurope/citizens/travel/passenger-rights/air/index_fr.htm','europa.eu'],
+ preavis:['Préavis du locataire (bail d’habitation)',SP+'F1168','service-public.gouv.fr'],
+ travaux:['Travaux à la charge du propriétaire',SP+'F31699','service-public.gouv.fr'],
+ energie:['Médiateur national de l’énergie',SP+'F20820','service-public.gouv.fr'],
+ colis:['Achat à distance : livraison',SP+'F10037','service-public.gouv.fr'],
+ procu:['La procuration (Code civil, art. 1984)',LF+'article_lc/LEGIARTI000006445236','legifrance.gouv.fr'],
+ fps:['Forfait post-stationnement et recours',SP+'F34440','service-public.gouv.fr'],
+ fraude:['Fraude à la carte bancaire',SP+'F31324','service-public.gouv.fr'],
+ honneur:['Attestation sur l’honneur',SP+'R31806','service-public.gouv.fr'],
+ recours:['Contester une décision d’un organisme social',SP+'F2500','service-public.gouv.fr'],
+ conformite:['Garantie légale de conformité',SP+'F11094','service-public.gouv.fr'],
+ sepa:['Prélèvement bancaire : révocation et remboursement',SP+'F20752','service-public.gouv.fr'],
+ depot:['Dépôt de garantie d’un logement loué',SP+'F31269','service-public.gouv.fr'],
+ demission:['Démission d’un salarié',SP+'F2883','service-public.gouv.fr'],
+ frais:['Incidents de paiement et frais bancaires',SP+'F18777','service-public.gouv.fr'],
+ echeancier:['Délais de paiement (Code civil, art. 1343-5)',LF+'article_lc/LEGIARTI000032035267','legifrance.gouv.fr'],
+ ast:['Autorisation de sortie du territoire',SP+'F1359','service-public.gouv.fr'],
+ edl:['État des lieux d’un bail d’habitation',SP+'F31270','service-public.gouv.fr'],
+ insalubre:['Habitat insalubre ou indigne',SP+'F16158','service-public.gouv.fr']
+};
+const srcA=s=>`<a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a> (${s[2]})`;
+const srcHTML=id=>SOURCES[id]?`<p class="indep">Source officielle : ${srcA(SOURCES[id])}</p>`:'';
 const ICON='<svg width="22" height="26" viewBox="0 0 100 120" aria-hidden="true"><path d="M14 4h52l22 22v86a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" fill="none" stroke="currentColor" stroke-width="8"/><path d="M26 66l10 10 20-22" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /* ================= Outils communs ================= */
@@ -1579,16 +1651,21 @@ function insalubreParas(){
 }
 const insalubreObjet=()=>`Signalement d’un logement insalubre ou indigne — ${[clean1(d.logadr),clean1(d.logville)].filter(Boolean).join(', ')||'…'}`;
 const INSALUBRE={
- key:'attest_insalubre_v1',title:'Signaler un logement insalubre',sub:'Lettre à la mairie avec photos',
+ key:'attest_insalubre_v1',title:'Signaler un logement insalubre',sub:'Lettre à la mairie avec photos',newLabel:'Nouveau signalement',
  init:x=>{if(!x.le)x.le=today;if(!x.lqual)x.lqual='loc';if(!x.proprio)x.proprio='non'},
  maxPh:10,phLabels:[],phIntro:()=>`<p>Photographiez chaque problème de près et de loin : moisissures, infiltrations, installation électrique, fissures, nuisibles… Les photos sont ajoutées à la fin du PDF (10 au maximum). Elles sont souvent décisives.</p>`,
  phBtn:n=>n?'Ajouter une photo':'Photographier le premier problème',
  steps:[
-  {t:'Avant de commencer',pre:()=>`<div class="note"><p><b>À quoi sert ce document ?</b> À signaler à la <b>mairie</b> (service hygiène ou logement) un logement qui met en danger la santé ou la sécurité de ses occupants : humidité, moisissures, électricité dangereuse, absence de chauffage, nuisibles…</p></div>
+  {t:'Avant de commencer',pre:()=>`<div class="note">${ONLY?`<p><b>Application indépendante</b>, éditée par Vitfix : elle n’est ni éditée ni validée par l’administration et ne représente aucun organisme public.</p>`:''}<p><b>Sources officielles</b> : les informations de cette appli sont tirées de ces sites publics.</p><ul>
+  <li>Habitat insalubre ou indigne : <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F16158" target="_blank" rel="noopener">service-public.gouv.fr/<wbr>particuliers/<wbr>vosdroits/<wbr>F16158</a></li>
+  <li>Logement décent (obligations du propriétaire) : <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F2042" target="_blank" rel="noopener">service-public.gouv.fr/<wbr>particuliers/<wbr>vosdroits/<wbr>F2042</a></li>
+  <li>Service public de signalement (sans lien avec cette appli) : <a href="${SL_URL}" target="_blank" rel="noopener">signal-logement.beta.gouv.fr</a></li>
+  <li>Coordonnées des mairies : <a href="https://lannuaire.service-public.gouv.fr/" target="_blank" rel="noopener">lannuaire.service-public.gouv.fr</a></li></ul></div>
+ <div class="note"><p><b>À quoi sert ce document ?</b> À signaler à la <b>mairie</b> (service hygiène ou logement) un logement qui met en danger la santé ou la sécurité de ses occupants : humidité, moisissures, électricité dangereuse, absence de chauffage, nuisibles…</p></div>
  <div class="note warn"><ul>
   <li><b>Danger immédiat</b> (odeur de gaz, fils électriques à nu, plafond qui s’effondre) : appelez le <b>18</b> ou le <b>112</b>.</li>
   <li>Si vous êtes locataire, écrivez d’abord au propriétaire pour lui demander les travaux${ONLY?'':' (document « Demande de travaux au propriétaire »)'} ; <b>continuez à payer votre loyer</b>.</li>
-  <li>Si vous touchez une aide au logement, signalez aussi la situation à la CAF ou à la MSA : l’aide peut être conservée pendant les travaux.</li></ul></div>${ONLY?`<p class="indep"><b>Application indépendante</b>, éditée par Vitfix. Elle n’est ni éditée ni validée par l’administration. Vos informations restent sur votre téléphone : rien n’est envoyé sans votre action.</p>`:''}`,fields:[]},
+  <li>Si vous touchez une aide au logement, signalez aussi la situation à la CAF ou à la MSA : l’aide peut être conservée pendant les travaux.</li></ul></div>${ONLY?`<p class="indep">Vos informations restent sur votre appareil : rien n’est envoyé sans votre action.${NATIVE?'':` <a href="../confidentialite.html">Politique de confidentialité</a> · <a href="../../publicite-et-cookies/">Publicité et cookies</a> · <a href="#" id="fcchoix" onclick="try{if(window.vfCookies)vfCookies();else googlefc.callbackQueue.push(googlefc.showRevocationMessage)}catch(e){location.href='../../publicite-et-cookies/'};return false">Gérer mes choix de cookies</a>`}</p>`:''}`,fields:[]},
   {t:'Le logement',fields:[
    {k:'logadr',l:'Adresse du logement',ty:'text'},
    {row:[{k:'logcp',l:'Code postal',ty:'tel'},{k:'logville',l:'Commune',ty:'text'}]},
@@ -1653,7 +1730,7 @@ function depotParas(){
 }
 const depotObjet=()=>`Restitution du dépôt de garantie${clean1(d.logadr)?' — logement situé '+clean1(d.logadr):''}`;
 const DEPOT={
- key:'attest_depot_v1',title:'Restitution du dépôt de garantie',sub:'Le locataire réclame sa caution au bailleur',
+ key:'attest_depot_v1',title:'Restitution du dépôt de garantie',sub:'Le locataire réclame sa caution au bailleur',newLabel:'Nouvelle lettre',
  init:x=>{if(!x.le)x.le=today},
  maxPh:3,phLabels:[],phIntro:()=>`<p>Joignez si possible les <b>états des lieux d’entrée et de sortie</b> (la page des signatures suffit) et, si vous voulez être payé par virement, votre <b>RIB</b>. Les photos sont ajoutées à la fin du PDF (3 au maximum).</p>`,
  phBtn:n=>n?'Ajouter une autre page':'Photographier l’état des lieux',
@@ -1683,7 +1760,7 @@ const DEPOT={
  ],
  recapSkip:[],recapMore:()=>[],
  recapBefore:()=>depotInfo()+letterPreview(depotObjet(),depotParas()),
- missing(){const m=letterMissing();if(!d.cles)m.unshift('date de remise des clés');if(!isFinite(num(d.depot)))m.unshift('montant du dépôt');if(!clean1(d.logadr))m.unshift('adresse du logement');return m},
+ missing(){const m=letterMissing();if(!d.conforme)m.unshift('état des lieux de sortie conforme ou non');if(!d.cles)m.unshift('date de remise des clés');if(!isFinite(num(d.depot)))m.unshift('montant du dépôt');if(!clean1(d.logadr))m.unshift('adresse du logement');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'mail du propriétaire ou de l’agence',
  recapAfter:lrarNote,
@@ -2005,12 +2082,496 @@ const AST={
  }
 };
 
-const DOCS={temoin:TEMOIN,demeure:DEMEURE,dette:DETTE,heberg:HEBERG,animal:ANIMAL,retract:RETRACT,resil:RESIL,vol:VOL,preavis:PREAVIS,travaux:TRAVAUX,energie:ENERGIE,colis:COLIS,procu:PROCU,fps:FPS,fraude:FRAUDE,honneur:HONNEUR,recours:RECOURS,conformite:CONFORMITE,sepa:SEPA,insalubre:INSALUBRE,depot:DEPOT,demission:DEMISSION,frais:FRAIS,echeancier:ECHEANCIER,ast:AST};
-async function finish(doc){doc.setAuthor('');doc.setCreator('Attestations faciles - Vitfix');doc.setProducer('Attestations faciles - Vitfix');return await doc.save()}
+/* ================= Document 26 : état des lieux d'entrée ou de sortie (loi 89-462 art. 3-2 ; décret 2016-382) =================
+   N'affirme que ce que la contre-vérification juridique a jugé exact (voir scratchpad edl-legal.json).
+   Données : attest_edl_v1 (EDL en cours) ; edl_entrees_v1 (archives des EDL d'entrée, sans signature ni photo, 10 au plus).
+   Photos (IndexedDB) : p.doc='edl', p.edl=edlId, p.room=id de la pièce (ou '__cpt', '__entree'), p.phase, p.date. */
+const EDL_ARCH='edl_entrees_v1',EDL_MAXARCH=10;
+let _uidn=0;const uid=()=>Date.now().toString(36)+(_uidn++).toString(36)+Math.random().toString(36).slice(2,6);
+const ETATS_EDL=[['neuf','Neuf','Neuf'],['bon','Bon état','Bon'],['usage','État d’usage','D’usage'],['mauvais','Mauvais état','Mauvais'],['na','Absent / sans objet','Absent']];
+const etatLab=v=>(ETATS_EDL.find(x=>x[0]===v)||[,''])[1];
+const RANG={neuf:0,bon:1,usage:2,mauvais:3};
+const EL_COMMUN=['Sol','Murs','Plafond','Plinthes','Porte(s)','Fenêtre(s) et vitrages','Volets / occultation','Prises et interrupteurs','Éclairage','Chauffage / radiateur'];
+const EL_EXT=['Sol','Murs ou clôture','Porte / accès','Éclairage'];
+const EL_COUV=['Sol','Murs','Plafond','Porte / accès','Éclairage'];
+const EL_EAU=['Baignoire ou douche','Lavabo','Robinetterie','Joints','Ventilation (VMC)','Miroir / meuble','Ballon d’eau chaude'];
+const ROOM_TPL={entree:{n:'Entrée'},sejour:{n:'Séjour'},piece:{n:'Pièce principale'},
+ cuisine:{n:'Cuisine',x:['Évier et robinetterie','Plan de travail','Placards / meubles','Plaques de cuisson','Four','Hotte','Arrivées et évacuations']},
+ chambre:{n:'Chambre',x:['Placard']},sdb:{n:'Salle de bains',x:EL_EAU},sde:{n:'Salle d’eau',x:EL_EAU},wc:{n:'WC',x:['Cuvette et abattant','Chasse d’eau','Ventilation']},
+ couloir:{n:'Couloir'},degagement:{n:'Dégagement'},bureau:{n:'Bureau'},buanderie:{n:'Buanderie'},escalier:{n:'Escalier'},
+ balcon:{n:'Balcon / terrasse',ext:1,x:['Garde-corps']},cave:{n:'Cave',couv:1},parking:{n:'Parking / garage',couv:1},jardin:{n:'Jardin',ext:1,x:['Végétation']},exterieurs:{n:'Extérieurs',ext:1},grenier:{n:'Grenier',couv:1},autre:{n:'Autre pièce'}};
+const ROOM_ADD=[['entree','Entrée'],['sejour','Séjour'],['cuisine','Cuisine'],['chambre','Chambre'],['sdb','Salle de bains'],['sde','Salle d’eau'],['wc','WC'],['couloir','Couloir'],['degagement','Dégagement'],['bureau','Bureau'],['buanderie','Buanderie'],['balcon','Balcon / terrasse'],['cave','Cave'],['parking','Parking / garage'],['jardin','Jardin'],['autre','Autre pièce']];
+const ROOM_DEF={studio:[['entree'],['piece'],['cuisine','Cuisine (ou coin cuisine)'],['sde'],['wc']],t2:[['entree'],['sejour'],['cuisine'],['chambre','Chambre 1'],['sdb'],['wc']]};
+ROOM_DEF.t1=ROOM_DEF.studio;ROOM_DEF.t3=[...ROOM_DEF.t2,['chambre','Chambre 2']];ROOM_DEF.t4=[...ROOM_DEF.t3,['chambre','Chambre 3']];ROOM_DEF.maison=[...ROOM_DEF.t3,['escalier'],['buanderie'],['exterieurs']];
+const LOGTYPES=[['studio','Studio'],['t1','T1'],['t2','T2'],['t3','T3'],['t4','T4 ou plus'],['maison','Maison']];
+const ANNEXES=[['cave','Cave'],['parking','Parking / box'],['garage','Garage'],['balcon','Balcon / terrasse'],['jardin','Jardin'],['grenier','Grenier']];
+const ANN_ROOM={cave:['cave'],parking:['parking','Parking / box'],garage:['parking','Garage'],balcon:['balcon'],jardin:['jardin'],grenier:['grenier']};
+const MEUBLE_OBLIG=['Literie comprenant couette ou couverture','Dispositif d’occultation des fenêtres dans les chambres','Plaques de cuisson','Four ou four à micro-ondes','Réfrigérateur et congélateur, ou réfrigérateur avec compartiment à -6 °C au maximum','Vaisselle nécessaire à la prise des repas','Ustensiles de cuisine','Table et sièges','Étagères de rangement','Luminaires','Matériel d’entretien ménager adapté au logement'];
+const CPT_T=[['elec','Électricité'],['gaz','Gaz'],['eauf','Eau froide'],['eauc','Eau chaude'],['chauf','Chauffage individuel'],['autre','Autre']];
+const CPT_U={elec:'kWh',gaz:'m³',eauf:'m³',eauc:'m³'};
+const CLE_T=[['porte','Clé de la porte d’entrée'],['bal','Clé de boîte aux lettres'],['cave','Clé de cave'],['badge','Badge d’immeuble'],['bip','Bip ou télécommande de parking'],['code','Code d’accès (sans écrire le code)'],['autre','Autre']];
+const optLab=(L,v)=>(L.find(x=>x[0]===v)||[,''])[1];
+const newRoom=(type,nom)=>{const t=ROOM_TPL[type]||ROOM_TPL.autre,nf=t.ext?2:3;return {id:uid(),type,nom:nom||t.n,obs:'',els:[...(t.ext?EL_EXT:t.couv?EL_COUV:EL_COMMUN),...(t.x||[])].map((lib,i)=>({id:uid(),lib,etat:'',com:'',fixed:i<nf?1:0}))}};
+const roomsKey=()=>(d.logtype||'')+'|'+(Array.isArray(d.annexes)?d.annexes.slice().sort().join(','):'');
+function edlDefRooms(){const L=(ROOM_DEF[d.logtype]||ROOM_DEF.t2).map(([t,n])=>newRoom(t,n));for(const a of (Array.isArray(d.annexes)?d.annexes:[])){const x=ANN_ROOM[a];if(x)L.push(newRoom(x[0],x[1]))}return L}
+const roomsTouched=()=>!!d._roomsEdited||(d.rooms||[]).some(r=>clean1(r.obs)||r.els.some(e=>e.etat||clean1(e.com)))||myPh().some(p=>p.room&&p.room[0]!=='_');
+const edlS=()=>d.phase==='sortie';
+const edlCmp=()=>edlS()&&!!d.refId;
+const room=id=>(d.rooms||[]).find(r=>r.id===id);
+const locName=l=>[l&&l.prenom,l&&l.nom&&String(l.nom).toUpperCase()].filter(Boolean).map(clean1).filter(Boolean).join(' ');
+const locsOk=()=>(d.locs||[]).filter(l=>clean1(l.nom)||clean1(l.prenom));
+const bName=()=>{const s=clean1(d.b_societe),p=[pCiv('b_'),pName('b_')].filter(Boolean).join(' ');return s?(pName('b_')?`${s}, représentée par ${p}`:s):pName('b_')?p:''};
+const joinAdr=(a,cp,v)=>[clean1(a),[clean1(cp),clean1(v)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+const logAdr=()=>joinAdr(d.logadr,d.logcp,d.logville);
+const newAdr=()=>joinAdr(d.newadr,d.newcp,d.newville);
+const degr=el=>!!el&&el.etatIn in RANG&&el.etat in RANG&&RANG[el.etat]>RANG[el.etatIn];
+const manq=el=>!!el&&!!el.etatIn&&el.etatIn!=='na'&&el.etat==='na';
+/* Observation de sortie différente de celle d'entrée (même état) : c'est aussi une évolution de l'état (décret 2016-382, art. 2, 2° c) */
+const obsChg=el=>!!el&&!!el.etatIn&&!!el.etat&&!!clean1(el.com)&&clean1(el.com)!==clean1(el.comIn);
+const evo=el=>degr(el)||manq(el)||obsChg(el);
+/* Éléments que l'appli n'a pas pu comparer : sans état de sortie, ou sans état d'entrée (ajoutés à la sortie) */
+function edlNonCmp(){if(!edlCmp())return 0;let n=0;for(const r of d.rooms||[])for(const el of r.els||[])if(!el.etat||!el.etatIn)n++;
+ if(d.meuble==='meuble')for(const it of d.inv||[])if(!it.etat||!clean1(it.qte))n++;return n}
+/* Conformité sortie / entrée : 'non' si une évolution est relevée, 'oui' seulement si tout a été comparé, '' si l'appli ne peut pas conclure */
+const edlConf=()=>!edlS()?'':edlDiff().length?'non':edlCmp()&&!edlNonCmp()?'oui':'';
+const cleLab=c=>c.type==='autre'?(clean1(c.usage)||'Autre'):optLab(CLE_T,c.type)||'Clé';
+const cptLab=c=>optLab(CPT_T,c.type)||'Compteur';
+const edlTitle=()=>edlS()?'État des lieux de sortie':'État des lieux d’entrée';
+/* Différences entre l'entrée (reprise) et la sortie */
+function edlDiff(){
+ if(!edlS())return [];const L=[];
+ for(const r of d.rooms||[])for(const el of r.els||[])if(evo(el))L.push({piece:clean1(r.nom)||'Pièce',element:el.lib,etatIn:etatLab(el.etatIn)+(!degr(el)&&!manq(el)&&obsChg(el)&&clean1(el.comIn)?` (${clean1(el.comIn)})`:''),etat:manq(el)?'Absent à la sortie':etatLab(el.etat)+(!degr(el)&&obsChg(el)?', observation différente':''),com:clean1(el.com)});
+ if(d.meuble==='meuble')for(const it of d.inv||[]){const a=num(it.qteIn),b=num(it.qte);
+  if(isFinite(a)&&isFinite(b)&&b<a)L.push({piece:clean1(it.piece)||'Mobilier',element:clean1(it.lib)||'Meuble',etatIn:`Quantité : ${a}`,etat:`Quantité : ${b}`,com:clean1(it.com)});
+  else if(evo(it))L.push({piece:clean1(it.piece)||'Mobilier',element:clean1(it.lib)||'Meuble',etatIn:etatLab(it.etatIn),etat:manq(it)?'Absent à la sortie':etatLab(it.etat)+(!degr(it)&&obsChg(it)?', observation différente':''),com:clean1(it.com)})}
+ for(const c of d.cles||[]){const a=num(c.nbIn),b=num(c.nb);if(isFinite(a)&&isFinite(b)&&b<a)L.push({piece:'Clés et accès',element:cleLab(c),etatIn:`${a} remis${a>1?'es':'e'}`,etat:`${b} rendu${b>1?'es':'e'}`,com:''})}
+ return L;
+}
+/* Archives des EDL d'entrée (même appareil) */
+const edlArch=()=>{try{const a=JSON.parse(localStorage.getItem(EDL_ARCH)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
+const EDL_PARTIES=['b_civ','b_prenom','b_nom','b_societe','b_adr','b_cp','b_ville','b_mail','mand','m_nom','m_adr','m_mail','m_pour'];
+const jcopy=o=>JSON.parse(JSON.stringify(o==null?null:o));
+function edlDropPhotos(id){const del=photos.filter(p=>p.doc==='edl'&&p.edl===id);for(const p of del){if(purls.has(p.id)){URL.revokeObjectURL(purls.get(p.id));purls.delete(p.id)}IDB.del(p.id).catch(()=>{})}photos=photos.filter(p=>!(p.doc==='edl'&&p.edl===id))}
+function archiveEntree(){
+ const parties={};for(const k of EDL_PARTIES)if(d[k]!==undefined)parties[k]=d[k];
+ parties.locs=(d.locs||[]).map(l=>({id:l.id,civ:l.civ||'',prenom:l.prenom||'',nom:l.nom||'',email:l.email||'',tel:l.tel||''}));
+ const rec={edlId:d.edlId,date:d.edlDate,heure:d.edlHeure||'',logadr:d.logadr||'',logcp:d.logcp||'',logville:d.logville||'',logtype:d.logtype||'',surface:d.surface||'',annexes:jcopy(d.annexes||[]),meuble:d.meuble||'vide',bail:d.bail||'classique',
+  parties,cpt:jcopy(d.cpt||[]),cles:jcopy(d.cles||[]),rooms:jcopy(d.rooms||[]),inv:jcopy(d.inv||[]),saved:Date.now()};
+ const a=edlArch().filter(x=>x.edlId!==d.edlId);a.push(rec);const drop=[];while(a.length>EDL_MAXARCH)drop.push(a.shift());
+ try{localStorage.setItem(EDL_ARCH,JSON.stringify(a))}catch(e){quota(true);return false}
+ for(const x of drop)edlDropPhotos(x.edlId);
+ return true;
+}
+function edlReprendre(id){
+ const a=edlArch().find(x=>x.edlId===id);if(!a||a.edlId===d.edlId)return;
+ // la sortie est un document distinct : aucune signature ni « Lu et approuvé » ne passe de l'un à l'autre
+ for(const k of Object.keys(d))if(/^(sig|lu_)/.test(k))delete d[k];
+ for(const k of ['logadr','logcp','logville','logtype','surface','annexes','meuble','bail'])if(a[k]!==undefined)d[k]=jcopy(a[k]);
+ Object.assign(d,jcopy(a.parties||{}));
+ d.cpt=(a.cpt||[]).map(c=>({...c,id:c.id||uid(),indexIn:c.index||'',hpIn:c.hp||'',hcIn:c.hc||'',rqIn:c.rq||'',index:'',hp:'',hc:'',rq:''}));
+ d.cles=(a.cles||[]).map(c=>({...c,id:c.id||uid(),nbIn:c.nb||'',nb:c.nb||''}));
+ d.rooms=(a.rooms||[]).map(r=>({...r,obsIn:r.obs||'',obs:'',els:(r.els||[]).map(el=>({...el,etatIn:el.etat||'',comIn:el.com||'',etat:'',com:''}))}));
+ d.inv=(a.inv||[]).map(it=>({...it,id:it.id||uid(),qteIn:it.qte||'',etatIn:it.etat||'',comIn:it.com||'',qte:it.qte||'',etat:'',com:''}));
+ d.refId=a.edlId;d.dateEntree=a.date;d.phase='sortie';d._roomsEdited=1;d._roomsKey=roomsKey();
+ save();Stats.ev('edl_reprise',{});
+}
+/* Signataires. Clé de signature liée à l'id du locataire (et non à son rang) : retirer un colocataire ne décale pas les signatures.
+   Quand le mandataire représente le bailleur, il signe pour lui (décret 2016-382, art. 2, 1° i : signature des parties ou de leurs mandataires). */
+const mandB=()=>d.mand==='oui'&&(d.m_pour==='bailleur'||d.m_pour==='deux');
+const edlSigners=()=>[
+ ...(mandB()?[]:[{key:'sigB',label:'Le bailleur',name:bName(),qual:'Bailleur',ini:'B'}]),
+ ...(d.locs||[]).map((l,i)=>({key:'sigL_'+(l.id||i),label:(d.locs.length>1?`Locataire ${i+1}`:'Le locataire'),name:locName(l),qual:'Locataire',ini:d.locs.length>1?'L'+(i+1):'L'})),
+ ...(d.mand==='oui'?[{key:'sigM',label:mandB()?(d.m_pour==='deux'?'Le mandataire (pour le bailleur et le locataire)':'Le mandataire (pour le bailleur)'):'Le mandataire',name:clean1(d.m_nom),qual:'Mandataire',ini:'M'}]:[])];
+const edlEmails=()=>{const L=[d.b_mail,...(d.locs||[]).map(l=>l.email),d.mand==='oui'?d.m_mail:'',...String(d.mailto||'').split(/[,;]/)].map(clean1).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));return [...new Set(L.map(x=>x.toLowerCase()))]};
+const canDepot=()=>edlS()&&d.bail!=='mobilite'&&(!ONLY||ONLY==='depot'||EXTRA.includes('depot'));
+/* Date limite de restitution : 1 mois seulement si l'appli a tout comparé sans évolution ; sinon 2 mois (par prudence quand elle ne peut pas conclure) */
+const depotLim=()=>{const c=d.remise||d.edlDate;return c?addMonths(c,edlConf()==='oui'?1:2):null};
+const edlPhAll=()=>[...myPh(),...(edlCmp()?photos.filter(p=>p.doc==='edl'&&p.edl===d.refId):[])];
+const edlMo=()=>{const b=edlPhAll().reduce((a,p)=>a+(p.blob&&p.blob.size||0),0)+60000;return b/1048576};
+let edlPendDel=null,edlPhaseBlock=0;
+const edlPhaseHTML=()=>edlPhaseBlock&&!edlS()?`<div class="note warn" id="edlphase"><p><b>Cet état des lieux d’entrée est terminé :</b> son PDF a été produit et il est enregistré sur cet appareil. La sortie est un nouveau document, signé à nouveau par chacun.</p><button type="button" class="btn pri" data-edlsortie="1" style="width:100%;margin-top:8px">Commencer l’état des lieux de sortie</button><p style="font-size:13px;margin-top:6px">L’entrée est reprise : pièces, éléments, compteurs et clés, avec l’état noté à l’entrée en regard. L’entrée, son PDF et ses photos restent intacts.</p></div>`:'';
+
+/* ---------- Écrans ---------- */
+function rowsHTML(key,{title,cols,add,min=0,canDel}){
+ const L=Array.isArray(d[key])?d[key]:[];
+ const one=(r,i,c)=>{if(c.if&&!c.if(r))return '';const id=`r_${key}_${i}_${c.k}`,a=`id="${id}" data-row="${key}" data-i="${i}" data-rk="${c.k}"${c.rr?' data-rr="1"':''}`,lab=typeof c.l==='function'?c.l(r):c.l,h=c.h?c.h(r):'';
+  const inp=c.o?`<select ${a}>${c.ph!=null?`<option value="">${esc(c.ph)}</option>`:''}${c.o.map(([v,l])=>`<option value="${v}"${r[c.k]===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`
+   :`<input ${a} type="${c.ty||'text'}" value="${esc(r[c.k])}"${c.num?' inputmode="decimal"':''}${c.ty==='email'?' inputmode="email"':''}>`;
+  return `<label class="il" for="${id}">${esc(lab)}${inp}${h?`<small>${esc(h)}</small>`:''}</label>`};
+ return `<div class="items">${L.map((r,i)=>`<div class="item"><div class="ih"><span>${esc(title(r,i))}</span>${L.length>min&&(!canDel||canDel(r))?`<button type="button" class="link" data-rowdel="${key}" data-i="${i}">Retirer</button>`:''}</div>
+ ${cols.map(c=>c.row?`<div class="row">${c.row.map(x=>one(r,i,x)).join('')}</div>`:one(r,i,c)).join('')}</div>`).join('')}</div>
+ <button type="button" class="btn" data-rowadd="${key}" style="width:100%;margin-bottom:16px">${esc(add)}</button>`;
+}
+function edlPhotosHTML(rid,max,label){
+ const mine=myPh().filter(p=>p.room===rid),ent=edlCmp()?photos.filter(p=>p.doc==='edl'&&p.edl===d.refId&&p.room===rid):[],full=myPh().length>=doc.maxPh;
+ return `<div class="f"><span class="lab">${esc(label)}</span>
+ ${ent.length?`<p class="was">Photos de l’entrée (pour comparer, non modifiables) :</p><div class="ph3">${ent.map((p,i)=>`<figure class="ph"><img src="${purl(p)}" alt="Entrée, photo ${i+1}"></figure>`).join('')}</div>`:''}
+ ${mine.length?`<div class="ph3">${mine.map((p,i)=>`<figure class="ph"><img src="${purl(p)}" alt="Photo ${i+1}"><figcaption><button type="button" class="link" data-delph="${p.id}">Supprimer</button></figcaption></figure>`).join('')}</div>`:''}
+ ${mine.length<max&&!full?`<div class="phadd"><label class="btn pri phbtn">${mine.length?'Ajouter une photo':'Prendre une photo'}<input type="file" accept="image/*" capture="environment" data-addph data-room="${rid}" hidden></label><label class="btn phbtn">Choisir dans la galerie<input type="file" accept="image/*" multiple data-addph data-room="${rid}" hidden></label></div><small>${mine.length} sur ${max} au maximum.</small>`
+  :`<small>${full?`Limite de ${doc.maxPh} photos par état des lieux atteinte.`:`Limite de ${max} photos atteinte ici.`}</small>`}
+ <div id="phmsg"></div></div>`;
+}
+const badge=el=>manq(el)?'<span class="badge-deg">Absent à la sortie</span>':degr(el)?'<span class="badge-deg">État différent de l’entrée</span>':obsChg(el)?'<span class="badge-deg">Observation différente</span>':'';
+const roomCount=r=>{const n=r.els.filter(e=>e.etat).length;return `${n} élément${n>1?'s':''} renseigné${n>1?'s':''} sur ${r.els.length}`};
+function elHTML(r,el,cmp){
+ return `<div class="item el"><div class="ih"><input type="text" class="ellib" data-room="${r.id}" data-el="${el.id}" data-ek="lib" value="${esc(el.lib)}" aria-label="Nom de l’élément"><span data-badge="${el.id}">${badge(el)}</span></div>
+ ${cmp&&(el.etatIn||el.comIn)?`<p class="was">À l’entrée : ${esc([etatLab(el.etatIn)||'état non noté',clean1(el.comIn)].filter(Boolean).join(' — '))}</p>`:''}
+ <div class="etats" role="group" aria-label="État : ${esc(el.lib)}">${ETATS_EDL.map(([v,l,s])=>`<button type="button" data-room="${r.id}" data-el="${el.id}" data-etat="${v}" class="${el.etat===v?'on '+v:''}" aria-pressed="${el.etat===v}" title="${esc(l)}">${esc(s)}</button>`).join('')}</div>
+ <input type="text" data-room="${r.id}" data-el="${el.id}" data-ek="com" value="${esc(el.com)}" placeholder="Observations, réserves (facultatif)" aria-label="Observations : ${esc(el.lib)}">
+ ${el.fixed?'':`<button type="button" class="link" data-eldel="${el.id}" data-room="${r.id}" style="justify-self:start;padding-left:0">Retirer cet élément</button>`}</div>`;
+}
+function roomHTML(rid){
+ const r=room(rid);if(!r)return '';const cmp=edlS()&&r.els.some(e=>e.etatIn||e.comIn);
+ return `<p class="count" id="elcount">${roomCount(r)}</p>
+ <div class="note"><p>Pour chaque élément, touchez son état puis ajoutez si besoin une observation (rayure, tache, trou, fonctionne ou non…). ${(ROOM_TPL[r.type]||{}).ext?'Sols et murs (et plafond ou toiture, s’il y en a) doivent toujours être décrits.':'Sols, murs et plafonds doivent toujours être décrits.'}${cmp?' L’état noté à l’entrée est rappelé sous chaque élément.':''}</p><p style="font-size:13px;margin-top:4px">« Absent » : pas d’équipement de ce type${edlS()?' ; si l’élément était là à l’entrée, il est noté « absent à la sortie »':''}.</p></div>
+ ${r.els.some(e=>!e.etat)?`<div class="bulk">${cmp&&r.els.some(e=>!e.etat&&e.etatIn)?`<button type="button" class="btn" data-allin="${r.id}">Reprendre l’état d’entrée pour les éléments vides</button>`:''}<button type="button" class="btn" data-allbon="${r.id}">Mettre « Bon état » aux éléments vides</button><small>Vous pourrez modifier chaque élément ensuite.</small></div>`:''}
+ <div class="items">${r.els.map(el=>elHTML(r,el,cmp)).join('')}</div>
+ <button type="button" class="btn" data-eladd="${r.id}" style="width:100%;margin-bottom:16px">+ Ajouter un élément</button>
+ ${cmp&&r.obsIn?`<p class="was" style="margin-bottom:6px">À l’entrée : ${esc(r.obsIn)}</p>`:''}
+ <div class="f"><label for="robs">Observations générales sur la pièce</label><textarea id="robs" data-room="${r.id}" data-rk="obs">${esc(r.obs)}</textarea></div>
+ ${edlPhotosHTML(r.id,EDL.maxPhRoom,'Photos de la pièce (facultatif, '+EDL.maxPhRoom+' au maximum)')}`;
+}
+function roomsHTML(){
+ const R=d.rooms||[];
+ return `<div class="note"><p>L’état des lieux porte sur tous les locaux et équipements privatifs mentionnés au bail dont le locataire a la jouissance exclusive : cave, parking, balcon… (décret n° 2016-382, art. 1). Ajoutez, renommez ou retirez des pièces.</p></div>
+ ${R.length?'':`<div class="note warn"><p>Ajoutez au moins une pièce.</p></div>`}${!d.logtype&&R.length&&!d._roomsEdited?`<div class="note warn"><p>Aucun type de logement n’a été choisi : voici une liste type T2, à adapter.</p></div>`:''}
+ <div class="items">${R.map((r,i)=>{const n=myPh().filter(p=>p.room===r.id).length;return `<div class="item"><div class="ih"><span>Pièce ${i+1}</span><span class="rbtn"><button type="button" class="link" data-roomup="${r.id}" ${i?'':'disabled'} aria-label="Monter ${esc(r.nom)}">▲</button><button type="button" class="link" data-roomdown="${r.id}" ${i<R.length-1?'':'disabled'} aria-label="Descendre ${esc(r.nom)}">▼</button><button type="button" class="link" data-roomdel="${r.id}">Supprimer</button></span></div>
+  <input type="text" data-room="${r.id}" data-rk="nom" value="${esc(r.nom)}" aria-label="Nom de la pièce ${i+1}">
+  ${edlPendDel===r.id?`<div class="msg err">Supprimer « ${esc(r.nom)} »${n?` et ses ${n} photo${n>1?'s':''}`:''} ? <button type="button" class="link" data-roomdelok="${r.id}">Oui, supprimer</button> <button type="button" class="link" data-roomdelno="1">Annuler</button></div>`:''}</div>`}).join('')}</div>
+ <div class="row" style="align-items:end"><label class="il" for="roomtpl">Ajouter une pièce<select id="roomtpl">${ROOM_ADD.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select></label><button type="button" class="btn" data-roomadd="1">+ Ajouter</button></div>`;
+}
+function repriseHTML(){
+ if(!edlS())return '';
+ const A=edlArch().filter(a=>a.edlId!==d.edlId);
+ if(d.refId){const a=A.find(x=>x.edlId===d.refId);return `<div class="note"><p><b>Comparaison avec l’état des lieux d’entrée du ${esc(fr(d.dateEntree))}</b>${a?` (${esc(joinAdr(a.logadr,a.logcp,a.logville))})`:''} : les pièces, les éléments, les compteurs et les clés ont été repris, avec l’état noté à l’entrée en regard.</p></div>`}
+ if(!A.length)return `<div class="note"><p>Aucun état des lieux d’entrée n’est enregistré sur cet appareil (entrée sur papier ou sur un autre appareil). Remplissez librement, puis comparez avec votre exemplaire d’entrée.</p></div>${edlPhotosHTML('__entree',6,'Photo de l’état des lieux d’entrée papier (facultatif)')}`;
+ return `<div class="note"><p><b>Reprendre un état des lieux d’entrée fait sur cet appareil :</b> pièces, éléments, compteurs et clés sont recopiés, avec l’état noté à l’entrée en regard. Vous n’avez plus qu’à noter l’état de sortie.</p>
+ ${A.slice().reverse().map(a=>`<div class="arch"><span><b>${esc(joinAdr(a.logadr,a.logcp,a.logville)||'Logement')}</b><br>Entrée du ${esc(fr(a.date))}${a.parties&&a.parties.locs&&a.parties.locs.length?' — '+esc(a.parties.locs.map(locName).filter(Boolean).join(', ')):''}</span><button type="button" class="btn pri" data-reprise="${esc(a.edlId)}">Reprendre cet état des lieux d’entrée</button></div>`).join('')}</div>`;
+}
+function sigsHTML(){
+ return edlSigners().map(s=>{const k='lu_'+s.key,on=Array.isArray(d[k])&&d[k].includes('oui');return `<div class="sigblk"><p class="lab" style="margin:0 0 6px"><b>${esc(s.label+(s.name?' — '+s.name:''))}</b></p>
+ <div class="opts" style="margin:0 0 8px"><label class="opt"><input type="checkbox" name="${k}" value="oui" data-k="${k}" data-ty="check" ${on?'checked':''}><span><span aria-hidden="true" style="font-size:18px;line-height:1">${on?'☑':'☐'}</span>Lu et approuvé</span></label></div>${padBox('pad_'+s.key,s.key,'Signature','Signez avec le doigt')}</div>`}).join('');
+}
+function meubleManque(){if(d.meuble!=='meuble')return [];return (d.inv||[]).filter(it=>it.oblig&&(clean1(it.qte)==='0'||it.etat==='na')).map(it=>it.lib)}
+const edlSteps=()=>{
+ const S=[];
+ S.push({t:'Avant de commencer',fields:[],pre:()=>`<div class="note"><p><b>À quoi sert ce document ?</b> À décrire l’état du logement pièce par pièce, à l’entrée du locataire (remise des clés) puis à sa sortie (restitution des clés). La comparaison des deux permet de savoir ce qui a changé pendant la location.</p></div>
+ <div class="note warn"><ul>
+  <li>L’état des lieux est établi <b>contradictoirement et à l’amiable</b> par les parties, <b>en autant d’exemplaires que de parties</b>, lors de la remise et de la restitution des clés, et il est joint au bail. Celui de sortie est établi <b>dans les mêmes formes</b> que celui d’entrée (loi du 6 juillet 1989, art. 3-2).</li>
+  <li>Sur papier ou sur téléphone, <b>chaque partie doit recevoir son exemplaire au moment de la signature</b> (décret n° 2016-382, art. 3). À la fin, envoyez le PDF à tous tout de suite.</li>
+  <li>Faites-le ensemble, sur place, de préférence à la lumière du jour. Chacun signe avec le doigt${NATIVE?'':' (ou la souris)'} sur cet appareil.</li>
+  <li>Une signature au doigt peut être discutée en cas de litige : pour plus de sûreté, chacun peut aussi parapher et signer un exemplaire imprimé.</li></ul></div>
+ <details class="note"><summary><b>Ce que l’état des lieux doit contenir</b></summary><ul>
+  <li>son type (entrée ou sortie) et sa date ;</li><li>l’adresse du logement ;</li><li>le nom ou la dénomination des parties et le domicile ou le siège social du bailleur ;</li>
+  <li>le cas échéant, le nom et le domicile ou le siège des mandataires ;</li><li>le cas échéant, les relevés des compteurs individuels d’eau ou d’énergie ;</li>
+  <li>le détail et la destination des clés et autres moyens d’accès ;</li><li>pour chaque pièce, l’état des sols, murs, plafonds, équipements et éléments, avec observations ou réserves, et des images si besoin ;</li>
+  <li>la signature des parties ou de leurs mandataires.</li></ul>
+  <p style="margin-top:6px">À la sortie, en plus : la nouvelle adresse ou le lieu d’hébergement du locataire, la date de l’état des lieux d’entrée et les évolutions de l’état de chaque pièce depuis l’entrée (décret n° 2016-382, art. 2).</p></details>
+ <details class="note"><summary><b>Et s’il n’y a pas d’état des lieux ?</b></summary><p>La partie qui a fait obstacle à l’établissement de l’état des lieux ne peut pas invoquer la présomption de l’article 1731 du Code civil (loi du 6 juillet 1989, art. 3-2). Selon service-public.fr, si le locataire a refusé ou si personne ne l’a demandé, le logement est présumé reçu en bon état ; si le bailleur a refusé malgré une mise en demeure, c’est à lui de prouver le bon état.</p></details>
+ <div class="note"><p>L’état des lieux d’entrée est enregistré <b>sur cet appareil seulement</b>${NATIVE?'':' (dans ce navigateur)'}, pour préparer la sortie. ${NATIVE?'Désinstaller l’appli ou effacer ses données':'Effacer les données de navigation de ce site'} le supprime : gardez toujours le PDF.</p></div>
+ ${ONLY?`<p class="indep"><b>Application indépendante</b>, éditée par Vitfix. Elle n’est ni éditée ni validée par l’administration. Vos informations restent sur votre appareil : rien n’est envoyé sans votre action.</p>`:''}`});
+ S.push({t:'Type d’état des lieux',fields:[
+  {k:'phase',l:'État des lieux',ty:'radio',o:[['entree','D’entrée (remise des clés)'],['sortie','De sortie (restitution des clés)']]},
+  {k:'meuble',l:'Le logement est loué',ty:'radio',o:[['vide','Vide (non meublé)'],['meuble','Meublé']]},
+  {k:'bail',l:'Type de bail',ty:'radio',o:[['classique','Bail d’habitation classique'],['mobilite','Bail mobilité']]},
+  {row:[{k:'edlDate',l:'Date de l’état des lieux',ty:'date'},{k:'edlHeure',l:'Heure',ty:'text',ph:'ex. 14 h 30',h:'Facultatif'}]},
+  {k:'dateEntree',l:'Date de l’état des lieux d’entrée',ty:'date',if:x=>x.phase==='sortie',h:'Mention obligatoire à la sortie.',sub:1}],
+  post:()=>edlPhaseHTML()+repriseHTML(),photos:1});
+ S.push({t:'Le logement',fields:[
+  {k:'logadr',l:'Adresse du logement',ty:'text',h:'Numéro, rue, bâtiment, étage, porte.'},
+  {row:[{k:'logcp',l:'Code postal',ty:'tel'},{k:'logville',l:'Commune',ty:'text'}]},
+  {k:'logtype',l:'Type de logement',ty:'radio',o:LOGTYPES,h:'Sert à proposer la liste des pièces.'},
+  {k:'surface',l:'Surface habitable (m²)',ty:'text',h:'Facultatif.'},
+  {k:'annexes',l:'Annexes privatives',ty:'check',o:ANNEXES,h:'Elles seront ajoutées à la liste des pièces.'}]});
+ S.push({t:'Le bailleur',fields:[
+  {k:'b_societe',l:'Société ou organisme bailleur',ty:'text',h:'Facultatif : SCI, bailleur social… Sinon, laissez vide.'},
+  {k:'b_civ',l:'Civilité',ty:'radio',o:CIV},
+  {row:[{k:'b_prenom',l:'Prénom',ty:'text'},{k:'b_nom',l:'Nom',ty:'text'}]},
+  {k:'b_adr',l:'Domicile ou siège social',ty:'text',h:'Mention obligatoire.'},
+  {row:[{k:'b_cp',l:'Code postal',ty:'tel'},{k:'b_ville',l:'Commune',ty:'text'}]},
+  {k:'b_mail',l:'Mail du bailleur',ty:'email',h:'Pour lui envoyer son exemplaire.'}]});
+ S.push({t:'Le ou les locataires',fields:[],pre:()=>`<div class="note"><p>En colocation, ajoutez chaque colocataire : chacun est une partie, signe l’état des lieux et reçoit son exemplaire.</p></div>`+rowsHTML('locs',{title:(r,i)=>`Locataire ${i+1}`,min:1,add:'+ Ajouter un colocataire',
+   cols:[{k:'civ',l:'Civilité',o:CIV,ph:'—'},{row:[{k:'prenom',l:'Prénom'},{k:'nom',l:'Nom'}]},{k:'email',l:'Mail',ty:'email'},{k:'tel',l:'Téléphone',ty:'tel'}]}),
+  recapRows:()=>[['Locataires',(d.locs||[]).map(locName).filter(Boolean).join(', ')||'Non renseigné']]});
+ S.push({t:'Un mandataire ?',fields:[
+  {k:'mand',l:'Une agence ou un autre mandataire fait-il l’état des lieux ?',ty:'radio',o:[['non','Non, entre bailleur et locataire'],['oui','Oui (agence, administrateur de biens…)']]},
+  {k:'m_nom',l:'Nom ou dénomination du mandataire',ty:'text',if:x=>x.mand==='oui',sub:1},
+  {k:'m_adr',l:'Domicile ou siège du mandataire',ty:'text',if:x=>x.mand==='oui',sub:1},
+  {k:'m_pour',l:'Il représente',ty:'radio',o:[['bailleur','Le bailleur'],['locataire','Le locataire'],['deux','Les deux']],if:x=>x.mand==='oui',sub:1},
+  {k:'m_mail',l:'Mail du mandataire',ty:'email',if:x=>x.mand==='oui',sub:1,h:'Facultatif.'}],
+  post:()=>`<div class="note"><p><b>Qui paie ?</b> Fait entre vous, l’état des lieux est gratuit. Fait par un professionnel mandaté, seul l’état des lieux d’entrée peut être facturé au locataire, sans dépasser la part payée par le bailleur ni un plafond par mètre carré fixé par la réglementation (loi du 6 juillet 1989, art. 5). Une clause qui fait payer l’état des lieux de sortie au locataire est réputée non écrite, sauf constat par commissaire de justice (art. 4).</p></div>`});
+ S.push({t:'Compteurs',fields:[],pre:()=>`<div class="note"><p>Relevez l’index de chaque compteur individuel. Lorsque le chauffage ou l’eau chaude sont individuels (ou collectifs avec un comptage individuel), le propriétaire ou son mandataire complète les relevés d’index (loi du 6 juillet 1989, art. 3-2).</p></div>`+rowsHTML('cpt',{title:(r)=>cptLab(r),add:'+ Ajouter un compteur',
+   cols:[{k:'type',l:'Compteur',o:CPT_T,rr:1},{k:'num',l:r=>r.type==='elec'?'N° du compteur ou PDL':r.type==='gaz'?'N° du compteur ou PCE':'N° du compteur'},
+    {k:'tarif',l:'Tarif',o:[['base','Base (un seul index)'],['hphc','Heures pleines / heures creuses']],ph:'— choisir —',rr:1,if:r=>r.type==='elec'},
+    {row:[{k:'hp',l:'Index heures pleines',num:1,if:r=>r.type==='elec'&&(r.tarif==='hphc'||!!clean1(r.hp)||!!clean1(r.hc)),h:r=>r.hpIn?`À l’entrée : ${r.hpIn}`:''},{k:'hc',l:'Index heures creuses',num:1,if:r=>r.type==='elec'&&(r.tarif==='hphc'||!!clean1(r.hp)||!!clean1(r.hc)),h:r=>r.hcIn?`À l’entrée : ${r.hcIn}`:''}]},
+    {k:'index',l:r=>'Index'+(CPT_U[r.type]?` (${CPT_U[r.type]})`:''),num:1,if:r=>r.type!=='elec'||r.tarif!=='hphc'||!!clean1(r.index),h:r=>r.indexIn?`À l’entrée : ${r.indexIn}`:''},
+    {k:'lieu',l:'Emplacement (facultatif)'},{k:'rq',l:'Remarque',h:r=>r.rqIn?`À l’entrée : ${r.rqIn}`:'Exemple : « compteur non raccordé », « relevé impossible ».'}]})+edlPhotosHTML('__cpt',EDL.roomMax('__cpt'),'Photos des compteurs (facultatif)'),
+  photos:1,recapRows:()=>[['Compteurs',(d.cpt||[]).map(c=>`${cptLab(c)} : ${[c.hp&&'HP '+c.hp,c.hc&&'HC '+c.hc,c.index].filter(Boolean).join(' / ')||'index non relevé'}`).join(' ; ')||'Aucun']]});
+ S.push({t:'Clés et moyens d’accès',fields:[{k:'remise',l:'Date de remise des clés',ty:'date',if:x=>x.phase==='sortie',h:'Elle fait courir le délai de restitution du dépôt de garantie.'}],
+  pre:()=>`<div class="note"><p>Indiquez chaque clé, badge ou télécommande, leur nombre et leur destination (porte palière, portail, local vélos…), pour les parties privatives et communes. N’écrivez jamais un code d’accès.</p></div>`+rowsHTML('cles',{title:r=>cleLab(r),add:'+ Ajouter une clé ou un accès',
+   cols:[{k:'type',l:'Type',o:CLE_T,rr:1},{row:[{k:'nb',l:edlS()?'Nombre rendu':'Nombre remis',num:1,h:r=>r.nbIn?`Remis à l’entrée : ${r.nbIn}`:''},{k:'usage',l:'Destination'}]}]}),
+  recapRows:()=>[['Clés',(d.cles||[]).map(c=>`${cleLab(c)} : ${clean1(c.nb)||'?'}`).join(' ; ')||'Aucune']]});
+ if(!Array.isArray(d.rooms)&&cur>=S.length||(Array.isArray(d.rooms)&&d._roomsKey!==roomsKey()&&!roomsTouched()&&cur>=S.length)){d.rooms=edlDefRooms();d._roomsKey=roomsKey()}
+ S.push({t:'Les pièces',fields:[],pre:roomsHTML,recapRows:()=>[['Pièces',(d.rooms||[]).map(r=>clean1(r.nom)||'Pièce').join(', ')||'Aucune']]});
+ for(const r0 of d.rooms||[]){const rid=r0.id;S.push({t:clean1(r0.nom)||'Pièce',room:rid,photos:1,fields:[],pre:()=>roomHTML(rid),
+  recapRows:()=>{const r=room(rid);if(!r)return [];const g=r.els.filter(evo).length,n=myPh().filter(p=>p.room===rid).length;return [['Éléments',roomCount(r)+(g?` — ${g} évolution${g>1?'s':''} depuis l’entrée`:'')],...(n?[['Photos',`${n}`]]:[]),...(clean1(r.obs)?[['Observations',clean1(r.obs)]]:[])]}})}
+ if(d.meuble==='meuble'){
+  if(!Array.isArray(d.inv))d.inv=MEUBLE_OBLIG.map(lib=>({id:uid(),lib,piece:'',qte:'',etat:'',com:'',oblig:1}));
+  S.push({t:'Inventaire du mobilier',fields:[],pre:()=>{const m=meubleManque();return `<div class="note"><p>En location meublée, l’inventaire et l’état détaillé du mobilier sont établis à la remise et à la restitution des clés, contradictoirement, en autant d’exemplaires que de parties ; ils sont signés et joints au bail (loi du 6 juillet 1989, art. 25-5).</p><p>Les éléments marqués « obligatoire » forment la liste minimale fixée par le décret n° 2015-981 du 31 juillet 2015 : indiquez la quantité et l’état de chacun.</p></div>
+  ${m.length?`<div class="note warn"><p><b>Élément obligatoire absent :</b> ${esc(m.join(' ; '))}. Le logement meublé doit comporter au minimum les éléments de cette liste.</p></div>`:''}`+rowsHTML('inv',{title:r=>r.oblig?`${r.lib} (obligatoire)`:(clean1(r.lib)||'Meuble ou équipement'),add:'+ Ajouter un meuble ou un équipement',canDel:r=>!r.oblig,
+   cols:[{k:'lib',l:'Meuble ou équipement',if:r=>!r.oblig},{row:[{k:'piece',l:'Pièce'},{k:'qte',l:edlS()?'Quantité (sortie)':'Quantité',num:1,rr:1,h:r=>r.qteIn!==undefined&&r.qteIn!==''?`À l’entrée : ${r.qteIn}`:''}]},
+    {k:'etat',l:'État',o:ETATS_EDL.map(x=>[x[0],x[1]]),ph:'— choisir —',rr:1,h:r=>r.etatIn?`À l’entrée : ${etatLab(r.etatIn)}${clean1(r.comIn)?' — '+clean1(r.comIn):''}`:''},{k:'com',l:'Observations'}]})},
+   recapRows:()=>[['Mobilier',`${(d.inv||[]).length} élément${(d.inv||[]).length>1?'s':''}`],...(meubleManque().length?[['Obligatoire absent',meubleManque().join(' ; ')]]:[])]});
+ }
+ S.push({t:'Observations finales',fields:[
+  {k:'obsGen',l:'Observations ou réserves générales',ty:'area'},
+  {k:'obsLoc',l:'Remarques du locataire',ty:'area',h:'Exemple : compteur non raccordé, équipement qui n’a pas pu être essayé.'},
+  {k:'chauffe',l:'Date de mise en route du chauffage, si vous la connaissez',ty:'date',if:x=>x.phase!=='sortie',h:'Facultatif : l’appli vous proposera un rappel pour le premier mois de chauffe.'},
+  {k:'newadr',l:'Nouvelle adresse du locataire (ou lieu d’hébergement)',ty:'text',if:x=>x.phase==='sortie',h:'Mention obligatoire à la sortie. Le bailleur y envoie le dépôt de garantie.'},
+  {row:[{k:'newcp',l:'Code postal',ty:'tel'},{k:'newville',l:'Commune',ty:'text'}],if:x=>x.phase==='sortie'},
+  {row:[{k:'depot',l:'Dépôt de garantie versé (€)',ty:'text',h:'Facultatif'},{k:'loyer',l:'Loyer mensuel hors charges (€)',ty:'text',h:'Facultatif'}],if:x=>x.phase==='sortie'&&x.bail!=='mobilite'}],
+  pre:()=>edlS()?`<div class="note"><p>Montant maximal du dépôt de garantie : 1 mois de loyer hors charges pour un logement vide, 2 mois pour un meublé ; (loi du 6 juillet 1989, art. 22 et 25-6). En bail mobilité, aucun dépôt de garantie ne peut être demandé (selon service-public.fr).</p></div>`:''});
+ S.push({t:'Signatures',fields:[],pre:()=>`<div class="note"><p>Chaque partie relit l’état des lieux, coche « Lu et approuvé » et signe avec le doigt. Ensuite, envoyez tout de suite le PDF à chacun.</p></div>`+sigsHTML(),
+  pads:edlSigners().map(s=>['pad_'+s.key,s.key]),recapRows:()=>edlSigners().map(s=>[s.label,sigImg(s.key)?'Signé':'Non signé'])});
+ S.push({t:edlS()?'Votre état des lieux de sortie':'Votre état des lieux d’entrée',recap:1,fields:[]});
+ return S;
+};
+function edlRecapBefore(){
+ let h='';
+ if(edlS()){const D=edlDiff(),nc=edlNonCmp();
+  h+=`<div class="note${D.length||nc?' warn':''}" id="edldiff"><p><b>Évolutions relevées depuis l’entrée</b></p>${!edlCmp()?'<p>Aucun état des lieux d’entrée n’a été repris sur cet appareil : l’appli n’a rien comparé. Comparez avec votre exemplaire d’entrée.</p>':`${D.length?`<ul>${D.map(x=>`<li><b>${esc(x.piece)} — ${esc(x.element)}</b> : ${esc(x.etatIn)} → ${esc(x.etat)}${x.com?` (${esc(x.com)})`:''}</li>`).join('')}</ul>`:nc?'':'<p>Aucune évolution d’état relevée dans l’application par rapport à l’état des lieux d’entrée.</p>'}${nc?`<p>${nc} élément${nc>1?'s':''} sans état de sortie, ou absent${nc>1?'s':''} de l’état des lieux d’entrée : l’appli ne peut pas les comparer.</p>`:''}`}
+  <p style="font-size:13px;margin-top:6px">Ce relevé compare seulement ce qui a été noté. Il ne dit pas si un écart vient d’une dégradation ou de l’usure normale : c’est aux parties d’en convenir. La vétusté est l’état d’usure ou de détérioration résultant du temps ou de l’usage normal ; une grille de vétusté, issue d’un accord collectif, peut avoir été choisie à la signature du bail (décret n° 2016-382, art. 4). Selon service-public.fr, l’usure due à la vétusté ne peut pas être retenue sur le dépôt de garantie.</p></div>`}
+ const m=meubleManque();if(m.length)h+=`<div class="note warn"><p><b>Mobilier obligatoire absent :</b> ${esc(m.join(' ; '))}.</p></div>`;
+ const mo=edlMo();h+=`<p class="count" style="margin:0 0 12px">Poids estimé du PDF : ${mo.toLocaleString('fr-FR',{maximumFractionDigits:1,minimumFractionDigits:1})} Mo${edlPhAll().length?` (${edlPhAll().length} photo${edlPhAll().length>1?'s':''})`:''}.</p>`;
+ if(mo>15)h+=`<div class="note warn"><p>Le PDF dépasse 15 Mo : il risque de ne pas passer en pièce jointe. Retirez quelques photos.</p></div>`;
+ if(!edlS()){const A=edlArch();if(!A.some(a=>a.edlId===d.edlId)&&A.length>=EDL_MAXARCH){const o=A[0];h+=`<div class="note warn"><p>${EDL_MAXARCH} états des lieux d’entrée sont déjà enregistrés sur cet appareil : en produisant ce PDF, le plus ancien (${esc(joinAdr(o.logadr,o.logcp,o.logville))}, du ${esc(fr(o.date))}) sera supprimé avec ses photos.</p></div>`}}
+ h+=edlSendNote();
+ return h;
+}
+function edlSendNote(){
+ const to=edlEmails();return `<div class="note"><p><b>Chaque partie doit recevoir son exemplaire maintenant.</b> « Envoyer à toutes les parties » prépare un mail avec le PDF joint${to.length?` pour : ${esc(to.join(', '))}`:' : indiquez les mails des parties aux étapes précédentes'}. Sans mail, enregistrez le PDF et transmettez-le tout de suite.</p></div>`}
+function edlRecapAfter(){
+ let h='';
+ if(!edlS())h+=`<div class="note" style="margin-top:12px"><p><b>Compléter l’état des lieux d’entrée :</b> le locataire peut demander au bailleur de le compléter dans les 10 jours qui suivent, et pour le chauffage pendant le premier mois de la période de chauffe. Si le bailleur refuse de le compléter, le locataire peut saisir la commission départementale de conciliation (loi du 6 juillet 1989, art. 3-2).</p><p>Gardez le PDF : l’appli conserve aussi cet état des lieux sur cet appareil pour préparer la sortie (sans les signatures).</p></div>`;
+ if(edlS()&&d.bail!=='mobilite'){const c=d.remise||d.edlDate,cf=edlConf(),sup=d.remise?'':' (calculé à partir de la date de l’état des lieux, en supposant que les clés ont été rendues ce jour-là)';
+  const ici=!c?'':cf==='oui'?` ; ici, aucune évolution n’a été relevée : au plus tard le <b>${esc(frLong(addMonths(c,1)))}</b>${sup}`:cf==='non'?` ; ici, des évolutions sont relevées : au plus tard le <b>${esc(frLong(addMonths(c,2)))}</b>${sup}`
+   :` ; ici, l’appli n’a pas pu tout comparer : le <b>${esc(frLong(addMonths(c,1)))}</b> si la sortie est conforme à l’entrée, le <b>${esc(frLong(addMonths(c,2)))}</b> sinon${sup}`;
+  h+=`<div class="note" style="margin-top:12px"><p><b>Dépôt de garantie</b></p><p>Délai de restitution : <b>1 mois</b> à compter de la remise des clés si l’état des lieux de sortie est conforme à celui d’entrée, <b>2 mois</b> sinon${ici}. Le locataire indique sa nouvelle adresse. En cas de retard, la somme due est majorée de 10 % du loyer mensuel hors charges pour chaque mois de retard commencé. Dans un immeuble collectif, le bailleur peut garder une provision de 20 % au plus jusqu’à l’arrêté annuel des comptes (loi du 6 juillet 1989, art. 22).</p>
+ ${canDepot()?`<button type="button" class="btn pri" id="todepot" style="width:100%;margin-top:8px">Réclamer mon dépôt de garantie</button><p style="font-size:13px;color:var(--mute);margin-top:6px">Ouvre la lettre « Restitution du dépôt de garantie », déjà remplie avec cet état des lieux (rien ne quitte votre appareil).</p>`:''}</div>`}
+ if(edlS())h+=`<div class="note" style="margin-top:12px"><p><b>En cas de désaccord</b> pour un litige de 5 000 € au plus : une démarche amiable (commission départementale de conciliation, conciliateur de justice ou médiateur ; pas de commission en bail mobilité) est obligatoire avant de saisir le juge des contentieux de la protection, dans les 3 ans qui suivent l’apparition du litige.</p></div>`;
+ return h;
+}
+function edlToDepot(){
+ const K='attest_depot_v1';let x={};try{x=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){x={}}
+ const l=(d.locs||[])[0]||{};
+ // « conforme » n'est rempli que si l'appli a pu comparer l'entrée et la sortie ; sinon la lettre demande la réponse au locataire
+ const cf=edlConf();
+ Object.assign(x,{logadr:logAdr(),entree:d.dateEntree||'',sortie:d.edlDate||'',cles:d.remise||d.edlDate||'',_step:1});if(cf)x.conforme=cf;else delete x.conforme;
+ if(clean1(d.depot))x.depot=d.depot;if(clean1(d.loyer))x.loyer=d.loyer;
+ if(clean1(d.newadr)){x.adr=d.newadr;x.cp=d.newcp||'';x.ville=d.newville||''}
+ if(l.civ)x.civ=l.civ;if(clean1(l.prenom))x.prenom=l.prenom;if(clean1(l.nom))x.nom=l.nom;if(clean1(l.email))x.mail=l.email;if(clean1(l.tel))x.tel=l.tel;
+ if(bName()){x.dnom=bName();x.dadr=d.b_adr||'';x.dcp=d.b_cp||'';x.dville=d.b_ville||''}
+ if(clean1(d.b_mail))x.mailto=clean1(d.b_mail);
+ try{localStorage.setItem(K,JSON.stringify(x))}catch(e){quota(true);return}
+ Stats.ev('edl_vers_depot',{});open('depot');cur=Math.min(1,doc.steps.length-1);render();
+}
+
+/* ---------- PDF : tableaux sur plusieurs pages, en-têtes répétés, annexe photos par pièce ---------- */
+async function edlPDF(){
+ const {PDFDocument,StandardFonts,rgb}=PDFLib;
+ const pdf=await PDFDocument.create();
+ const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+ const enc=encoder(font),W=595.28,H=841.89,M=36,TW=W-2*M,FS=8.6,LH=10.6,C=rgb(.08,.08,.1),GR=rgb(.4,.42,.45),LN=rgb(.7,.73,.76),HD=rgb(.9,.93,.92),RED=rgb(.68,.1,.08),TOP=H-44,BOT=50;
+ const S=edlS(),CMP=edlCmp();
+ // Helvetica (WinAnsi) n'a pas les emojis : on les retire avec l'espace qui les précède, au lieu de laisser un blanc avant la ponctuation
+ const pc=s=>clean1(String(s==null?'':s).replace(/ ?[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}️‍⃣]+/gu,''));
+ let pg,y,again=null;const newPage=()=>{pg=pdf.addPage([W,H]);y=TOP};newPage();
+ const need=h=>{if(y-h<BOT){newPage();if(again)again()}};
+ const tx=(s,x,yy,f=font,sz=FS,col=C)=>pg.drawText(s,{x,y:yy,size:sz,font:f,color:col});
+ const para=(s,{f=font,sz=9.2,col=C,x=M,w=TW,gap=3}={})=>{const lh=sz*1.3;for(const ln of String(s==null?'':s).split(/\r?\n/).map(pc).filter(Boolean))for(const l of wrap(enc(ln),f,sz,[w])){need(lh);tx(l,x,y-sz,f,sz,col);y-=lh}y-=gap};
+ const h2=s=>{again=null;need(100);y-=8;tx(enc(s),M,y-11,bold,11.5);y-=15;pg.drawLine({start:{x:M,y},end:{x:M+TW,y},thickness:.8,color:C});y-=7};
+ const kv=rows=>{for(const [k,v] of rows){if(!pc(v))continue;const L=wrap(enc(pc(v)),font,9.2,[TW-150]);need(12*L.length);tx(enc(k),M,y-9,bold,8.6,GR);L.forEach((l,i)=>tx(l,M+150,y-9-i*12,font,9.2));y-=12*L.length+2}y-=4};
+ const table=(cols,rows,cont)=>{
+  if(!rows.length)return;
+  const fx=cols.reduce((a,c)=>a+(c.w||0),0),nf=cols.filter(c=>!c.w).length||1,ws=cols.map(c=>c.w||(TW-fx)/nf),xs=ws.map((w,i)=>M+ws.slice(0,i).reduce((a,b)=>a+b,0));
+  const head=()=>{const L=cols.map((c,i)=>wrap(enc(c.t),bold,FS-.4,[ws[i]-8]));const h=Math.max(...L.map(l=>l.length))*LH+6;pg.drawRectangle({x:M,y:y-h,width:TW,height:h,color:HD,borderColor:LN,borderWidth:.5});L.forEach((l,i)=>l.forEach((s,j)=>tx(s,xs[i]+4,y-FS-2-j*LH,bold,FS-.4)));y-=h};
+  const maxL=Math.floor((TOP-BOT-60)/LH)-12,maxS=10,over=[],cut=enc(' (suite sous le tableau)');
+  const P=rows.map(r=>r.map((c,i)=>{const o=c&&typeof c==='object'?c:{t:c};const f=o.b?bold:font;let L=wrap(enc(pc(o.t)),f,FS,[ws[i]-8]);if(!L.length)L=[''];let SL=o.sub?wrap(enc(pc(o.sub)),font,7,[ws[i]-8]):[];
+   const who=pc((r[0]&&typeof r[0]==='object'?r[0].t:r[0]))||cols[0].t;
+   if(!pc(o.t)&&SL.length)L=[];if(L.length>maxL){L=[...L.slice(0,maxL-1),cut];over.push(`${cols[i].t} — ${who} (texte complet) : ${o.t}`)}if(SL.length>maxS){SL=[...SL.slice(0,maxS-1),cut];over.push(`${who} — ${o.sub}`)}return {...o,f,L,SL}}));
+  const rh=r=>Math.max(...r.map(c=>c.L.length*LH+c.SL.length*8.4))+6;
+  again=null;need(rh(P[0])+LH*2+8);head();
+  again=()=>{if(cont){tx(enc(cont+' (suite)'),M,y-10,bold,10);y-=16}head()};
+  for(const r of P){const h=rh(r);need(h);
+   r.forEach((c,i)=>{pg.drawRectangle({x:xs[i],y:y-h,width:ws[i],height:h,borderColor:LN,borderWidth:.5});let yy=y-FS-2;
+    for(const s of c.L){tx(s,xs[i]+4,yy,c.f,FS,c.col||C);yy-=LH}for(const s of c.SL){tx(s,xs[i]+4,yy+2,font,7,GR);yy-=8.4}});
+   y-=h}
+  again=null;y-=8;for(const t of over)para(t,{sz:8.2})};
+ const cache=new Map();const jpg=async p=>{if(!cache.has(p.id))cache.set(p.id,await pdf.embedJpg(new Uint8Array(await p.blob.arrayBuffer())));return cache.get(p.id)};
+ const grid=async(list,cont)=>{const cw=170,ch=128,gap=(TW-3*cw)/2;
+  for(let i=0;i<list.length;i+=3){again=cont?()=>{tx(enc(cont+' (suite)'),M,y-10,bold,10);y-=16}:null;need(ch+24);const row=list.slice(i,i+3);
+   for(let j=0;j<row.length;j++){const {p,cap}=row[j],x=M+j*(cw+gap);let im=null;try{im=await jpg(p)}catch(e){}
+    pg.drawRectangle({x,y:y-ch,width:cw,height:ch,color:rgb(.95,.95,.95)});
+    if(im){const k=Math.min(cw/im.width,ch/im.height),w=im.width*k,h=im.height*k;pg.drawImage(im,{x:x+(cw-w)/2,y:y-ch+(ch-h)/2,width:w,height:h})}
+    wrap(enc(cap),font,7,[cw]).slice(0,2).forEach((s,n)=>tx(s,x,y-ch-9-n*8,font,7,GR))}
+   y-=ch+26}again=null};
+ // 1. En-tête
+ const T=enc(S?'ÉTAT DES LIEUX DE SORTIE':'ÉTAT DES LIEUX D’ENTRÉE'),st=enc(`Logement ${d.meuble==='meuble'?'meublé':'vide'}${d.bail==='mobilite'?' — bail mobilité':''} — établi le ${fr(d.edlDate)||'…'}${clean1(d.edlHeure)?' à '+clean1(d.edlHeure):''}`);
+ tx(T,(W-bold.widthOfTextAtSize(T,16))/2,y-16,bold,16);y-=24;tx(st,(W-font.widthOfTextAtSize(st,9.6))/2,y-9.6,font,9.6,GR);y-=15;
+ if(S){const s2=enc(`État des lieux d’entrée du ${fr(d.dateEntree)||'…'}${CMP?' (repris et comparé)':''}`);tx(s2,(W-font.widthOfTextAtSize(s2,9.6))/2,y-9.6,font,9.6,GR);y-=15}
+ // 2. Logement et parties
+ h2('Le logement');kv([['Adresse',logAdr()],['Type',optLab(LOGTYPES,d.logtype)],['Surface habitable',clean1(d.surface)?clean1(d.surface).replace(/\s*m²?$/,'')+' m²':''],['Annexes privatives',(Array.isArray(d.annexes)?d.annexes:[]).map(a=>optLab(ANNEXES,a)).join(', ')]]);
+ h2('Les parties');
+ kv([['Bailleur',bName()],['Domicile ou siège',joinAdr(d.b_adr,d.b_cp,d.b_ville)]]);
+ (d.locs||[]).forEach((l,i)=>kv([[(d.locs.length>1?`Locataire ${i+1}`:'Locataire'),locName(l)]]));
+ if(S)kv([['Nouvelle adresse du locataire',newAdr()||'non indiquée']]);
+ if(d.mand==='oui')kv([['Mandataire',clean1(d.m_nom)+(d.m_pour?` (pour ${d.m_pour==='deux'?'le bailleur et le locataire':d.m_pour==='locataire'?'le locataire':'le bailleur'})`:'')],['Domicile ou siège du mandataire',clean1(d.m_adr)]]);
+ // 3. Compteurs
+ const cpts=(d.cpt||[]).filter(c=>c.type),idx=(c,sf)=>[c['hp'+sf]&&'HP '+c['hp'+sf],c['hc'+sf]&&'HC '+c['hc'+sf],c['index'+sf]].filter(Boolean).map(clean1).join(' / ')+(CPT_U[c.type]&&(c['hp'+sf]||c['hc'+sf]||c['index'+sf])?' '+CPT_U[c.type]:'');
+ if(cpts.length){h2('Relevés des compteurs');
+  if(S)table([{t:'Compteur',w:80},{t:'N°',w:104},{t:'Index à l’entrée',w:98},{t:'Index à la sortie',w:98},{t:'Remarque'}],cpts.map(c=>[cptLab(c)+(clean1(c.lieu)?' — '+clean1(c.lieu):''),c.num,idx(c,'In')||'—',idx(c,'')||'non relevé',{t:c.rq,sub:c.rqIn?'Entrée : '+c.rqIn:''}]),'Relevés des compteurs');
+  else table([{t:'Compteur',w:100},{t:'N°',w:96},{t:'Emplacement',w:90},{t:'Index',w:110},{t:'Remarque'}],cpts.map(c=>[cptLab(c),c.num,c.lieu,idx(c,'')||'non relevé',c.rq]),'Relevés des compteurs')}
+ // 4. Clés
+ const cles=(d.cles||[]).filter(c=>c.type);
+ h2('Clés et moyens d’accès');if(!cles.length)para('Aucune clé ni moyen d’accès indiqué.');else{
+  if(S)table([{t:'Type',w:170},{t:'Remis à l’entrée',w:80},{t:'Rendus',w:70},{t:'Destination'}],cles.map(c=>{const lo=isFinite(num(c.nbIn))&&isFinite(num(c.nb))&&num(c.nb)<num(c.nbIn);return [cleLab(c),c.nbIn||'—',{t:(clean1(c.nb)||'?')+(lo?' (manque)':''),b:lo,col:lo?RED:null},c.usage]}),'Clés et moyens d’accès');
+  else table([{t:'Type',w:200},{t:'Nombre',w:70},{t:'Destination'}],cles.map(c=>[cleLab(c),clean1(c.nb)||'?',c.usage]),'Clés et moyens d’accès');
+}
+ if(S&&d.remise)para(`Clés remises le ${fr(d.remise)}.`,{sz:8.6,col:GR});
+ // 5. Pièces
+ const ROOMS=d.rooms||[],virt=[['__cpt','Compteurs'],['__entree','État des lieux d’entrée (papier)']];
+ const phOf=(rid,ent)=>ent?(CMP?photos.filter(p=>p.doc==='edl'&&p.edl===d.refId&&p.room===rid):[]):myPh().filter(p=>p.room===rid);
+ ROOMS.forEach((r,ri)=>{const tit=pc(r.nom)||'Pièce';h2(`${ri+1}. ${tit}`);const cmp=S&&r.els.some(e=>e.etatIn||e.comIn);
+  if(cmp)table([{t:'Élément',w:128},{t:'État à l’entrée',w:72},{t:'État à la sortie',w:84},{t:'Observations (sortie)'}],r.els.map(el=>{const g=evo(el);return [el.lib,etatLab(el.etatIn)||'—',{t:manq(el)?'Absent à la sortie':(etatLab(el.etat)||'à indiquer')+(degr(el)?' (évolution)':obsChg(el)?' (observation différente)':''),b:g},{t:el.com,sub:clean1(el.comIn)?'Entrée : '+clean1(el.comIn):''}]}),tit);
+  else table([{t:'Élément',w:140},{t:S?'État (sortie)':'État',w:76},{t:'Observations'}],r.els.map(el=>[el.lib,etatLab(el.etat)||'à indiquer',el.com]),tit);
+  if(cmp&&clean1(r.obsIn))para('Observations à l’entrée : '+r.obsIn,{sz:8.2,col:GR,gap:1});
+  if(clean1(r.obs))para('Observations : '+r.obs,{sz:8.8});
+  const n=phOf(r.id,0).length+phOf(r.id,1).length;if(n)para(`${n} photo${n>1?'s':''} de cette pièce en annexe.`,{sz:8.2,col:GR})});
+ // 6. Inventaire
+ if(d.meuble==='meuble'&&(d.inv||[]).length){h2('Inventaire et état détaillé du mobilier');
+  if(S)table([{t:'Pièce',w:70},{t:'Élément',w:150},{t:'Qté entrée',w:42},{t:'Qté sortie',w:42},{t:'État sortie',w:66},{t:'Observations'}],d.inv.map(it=>{const lo=isFinite(num(it.qteIn))&&isFinite(num(it.qte))&&num(it.qte)<num(it.qteIn),g=lo||degr(it);return [it.piece,{t:it.lib,sub:it.oblig?'obligatoire (décret 2015-981)':''},it.qteIn||'—',{t:clean1(it.qte)||'?',b:lo,col:lo?RED:null},{t:manq(it)?'Absent à la sortie':(etatLab(it.etat)||'—')+(degr(it)?' (évolution)':obsChg(it)?' (observation différente)':''),b:g||evo(it)},{t:it.com,sub:clean1(it.comIn)?'Entrée : '+clean1(it.comIn)+(it.etatIn?' ('+etatLab(it.etatIn)+')':''):''}]}),'Inventaire du mobilier');
+  else table([{t:'Pièce',w:80},{t:'Élément',w:180},{t:'Qté',w:36},{t:'État',w:70},{t:'Observations'}],d.inv.map(it=>[it.piece,{t:it.lib,sub:it.oblig?'obligatoire (décret 2015-981)':''},clean1(it.qte)||'?',etatLab(it.etat)||'—',it.com]),'Inventaire du mobilier')}
+ // 7. Évolutions
+ if(S){h2('Évolutions de l’état depuis l’entrée');const D=edlDiff(),nc=edlNonCmp();
+  if(!CMP)para('État des lieux d’entrée non repris dans l’application : aucune comparaison n’a été faite. Comparer avec l’exemplaire d’entrée du '+(fr(d.dateEntree)||'…')+'.');
+  else{if(D.length)table([{t:'Pièce',w:96},{t:'Élément',w:120},{t:'Entrée',w:80},{t:'Sortie',w:90},{t:'Observations'}],D.map(x=>[x.piece,x.element,x.etatIn,{t:x.etat,b:1},x.com]),'Évolutions de l’état');
+   else if(!nc)para('Aucune évolution d’état relevée dans l’application par rapport à l’état des lieux d’entrée.');
+   if(nc)para(`${nc} élément${nc>1?'s':''} sans état de sortie, ou absent${nc>1?'s':''} de l’état des lieux d’entrée, n’${nc>1?'ont':'a'} pas pu être comparé${nc>1?'s':''}.`)}
+  para('Ce relevé compare les états notés à l’entrée et à la sortie ; il ne qualifie pas les écarts (dégradation ou usure normale), que les parties apprécient. La vétusté est l’état d’usure ou de détérioration résultant du temps ou de l’usage normal (décret n° 2016-382, art. 4).',{sz:8,col:GR})}
+ // 8. Observations
+ if(clean1(d.obsGen)||clean1(d.obsLoc)){h2('Observations');if(clean1(d.obsGen))para('Observations ou réserves générales : '+d.obsGen);if(clean1(d.obsLoc))para('Remarques du locataire : '+d.obsLoc)}
+ // 9. Signatures
+ again=null;need(132+60);h2('Signatures');const SG=edlSigners(),per=Math.min(3,SG.length)||1,cw=TW/per;
+ const nPh=[...ROOMS.map(r=>r.id),...virt.map(v=>v[0])].reduce((a,rid)=>a+phOf(rid,0).length+phOf(rid,1).length,0),mPg=pg,mY=y;y-=14;
+ for(let i=0;i<SG.length;i+=per){need(132);const top=y;const row=SG.slice(i,i+per);
+  for(let j=0;j<row.length;j++){const s=row[j],x=M+j*cw,lu=Array.isArray(d['lu_'+s.key])&&d['lu_'+s.key].includes('oui');
+   wrap(enc(s.label.split(' (pour ')[0]),bold,9,[cw-10]).slice(0,1).forEach(l=>tx(l,x,top-9,bold,9));
+   wrap(enc(pc(s.name)||'…'),font,8.6,[cw-10]).slice(0,2).forEach((l,n)=>tx(l,x,top-21-n*10,font,8.6));
+   tx(enc(lu?'« Lu et approuvé »':''),x,top-43,font,8.4,GR);
+   const si=sigImg(s.key);if(si){try{const e=await pdf.embedPng(si.u),k=Math.min((cw-16)/e.width,58/e.height);pg.drawImage(e,{x,y:top-50-e.height*k,width:e.width*k,height:e.height*k})}catch(x){}}else tx('(non signé)',x,top-80,font,8.4,GR);
+   tx(enc('Le '+(fr(d.edlDate)||'…')),x,top-118,font,8,GR)}
+  y=top-130}
+ // 10. Mentions
+ y-=4;for(const m of ['Établi contradictoirement et amiablement par les parties. Un exemplaire doit être remis à chacune au moment de la signature (loi n° 89-462 du 6 juillet 1989, art. 3-2 ; décret n° 2016-382 du 30 mars 2016, art. 3).',
+  ...(S?[]:['Le locataire peut demander à compléter l’état des lieux d’entrée dans les 10 jours (pour le chauffage : pendant le premier mois de la période de chauffe).']),
+  `Document établi avec l’application ${ONLY==='edl'?'État des lieux':'Attestations faciles'} (Vitfix), indépendante de toute administration.`])para(m,{sz:7,col:GR,gap:1});
+ // Annexe photos, par pièce
+ const groups=[...ROOMS.map(r=>[r.id,r.nom||'Pièce']),...virt].map(([rid,nom])=>({nom,ent:phOf(rid,1),sor:phOf(rid,0)})).filter(g=>g.ent.length||g.sor.length);
+ if(groups.length){newPage();again=null;tx(enc('Annexe — Photos'),M,y-13,bold,13);y-=24;
+  const dt=p=>fr(p.date||(p.t?localISO(p.t):''));
+  for(const g of groups){need(150);tx(enc(g.nom),M,y-10.5,bold,10.5);y-=17;
+   const two=g.ent.length&&g.sor.length;
+   if(g.ent.length){if(two||S){tx(enc('À l’entrée'),M,y-8,bold,8.4,GR);y-=13}await grid(g.ent.map((p,i)=>({p,cap:`${g.nom} — entrée, photo ${i+1} — ${dt(p)}`})),g.nom)}
+   if(g.sor.length){if(two){tx(enc('À la sortie'),M,y-8,bold,8.4,GR);y-=13}await grid(g.sor.map((p,i)=>({p,cap:`${g.nom} — photo ${i+1} — ${dt(p)}`})),g.nom)}}}
+ // Pied de page et paraphes
+ const P=pdf.getPages(),n=P.length,pre=enc(`${edlTitle()} — `),ell=enc('…');
+ const par=enc('Paraphes :  '+SG.map(s=>s.ini+' _____').join('   ')),pw=font.widthOfTextAtSize(par,7);
+ let ad=enc(pc(logAdr()));const fw=t=>font.widthOfTextAtSize(pre+t+`  —  page ${n} / ${n}`,7),avail=TW-pw-16;if(fw(ad)>avail){while(ad.length>4&&fw(ad+ell)>avail)ad=ad.slice(0,-1);ad=ad.trim()+ell}
+ const mt=enc(`Le présent état des lieux comporte ${n} page${n>1?'s':''}${nPh?`, dont une annexe de ${nPh} photo${nPh>1?'s':''}`:''}. Chaque partie paraphe chaque page.`);mPg.drawText(mt,{x:M,y:mY-9,size:8.6,font,color:C});
+ P.forEach((p,i)=>{p.drawText(pre+ad+`  —  page ${i+1} / ${n}`,{x:M,y:22,size:7,font,color:GR});p.drawText(par,{x:W-M-pw,y:22,size:7,font,color:GR})});
+ pdf.setTitle(enc(`${edlTitle()} — ${clean1(logAdr())}`));
+ return finish(pdf);
+}
+
+const EDL={
+ key:'attest_edl_v1',title:'État des lieux',sub:'Entrée ou sortie, pièce par pièce, signé par tous',
+ init:x=>{if(!x.edlId)x.edlId=uid();if(!x.edlDate)x.edlDate=today;if(!x.phase)x.phase='entree';if(!x.meuble)x.meuble='vide';if(!x.bail)x.bail='classique';if(!x.mand)x.mand='non';
+  if(!Array.isArray(x.locs)||!x.locs.length)x.locs=[{id:uid()}];
+  x.locs.forEach((l,i)=>{if(!l.id)l.id=uid();for(const [o,n] of [['sigL'+i,'sigL_'+l.id],['lu_sigL'+i,'lu_sigL_'+l.id]])for(const sf of ['','t'])if(x[o+sf]!==undefined){if(x[n+sf]===undefined)x[n+sf]=x[o+sf];delete x[o+sf]}});
+  if(!Array.isArray(x.cpt))x.cpt=[['elec'],['gaz'],['eauf'],['eauc']].map(([t])=>({id:uid(),type:t}));
+  if(!Array.isArray(x.cles))x.cles=[{id:uid(),type:'porte',nb:'',usage:'Porte palière'},{id:uid(),type:'bal',nb:'',usage:'Boîte aux lettres'}]},
+ get steps(){return edlSteps()},
+ newLabel:'Nouvel état des lieux',backLabel:'l’état des lieux',folder:'EtatsDesLieux',get creator(){return ONLY==='edl'?'État des lieux - Vitfix':'Attestations faciles - Vitfix'},
+ roomPhotos:1,maxPh:60,maxPhRoom:6,roomMax:r=>r==='__cpt'?2*Math.max(1,(d.cpt||[]).length):6,shrinkOpt:{max:1200,q:.7},
+ phMine:p=>p.edl===d.edlId,phMeta:room=>({room:room||'',edl:d.edlId,phase:d.phase,date:today}),phLimit:'6 photos par pièce et 60 par état des lieux au maximum',
+ phIntro:()=>'',phBtn:()=>'Prendre une photo',
+ quotaMsg:'Mémoire pleine : supprimez d’anciens états des lieux ou des photos.',
+ resetMsg:'Effacer cet état des lieux (réponses, signatures et photos) et en commencer un nouveau ? Les états des lieux d’entrée déjà enregistrés et leurs photos sont conservés.',
+ onReset:()=>{const A=new Set(edlArch().map(a=>a.edlId));return myPh().filter(p=>!A.has(p.edl))},
+ recapSkip:[],recapMore:()=>[],recapBefore:edlRecapBefore,recapAfter:edlRecapAfter,actionsTop:1,
+ missing(){const m=[];
+  if(!d.phase)m.push('type d’état des lieux');if(!d.edlDate)m.push('date');if(!clean1(d.logadr))m.push('adresse du logement');
+  if(!bName())m.push('nom du bailleur');if(!clean1(d.b_adr))m.push('domicile ou siège du bailleur');if(!locsOk().length)m.push('au moins un locataire');
+  else (d.locs||[]).forEach((l,i)=>{if(!locName(l))m.push(`nom du locataire ${i+1}`)});
+  if(d.mand==='oui'){if(!clean1(d.m_nom))m.push('nom du mandataire');if(!clean1(d.m_adr))m.push('domicile ou siège du mandataire')}
+  const cl=(d.cles||[]).filter(c=>c.type);if(!cl.length)m.push('au moins une clé ou un moyen d’accès');else{const n=cl.filter(c=>!clean1(c.nb)).length;if(n)m.push(`nombre de clés (${n} ligne${n>1?'s':''})`)}
+  if(!(d.rooms||[]).length)m.push('au moins une pièce');
+  for(const r of d.rooms||[]){const n=r.els.filter(e=>!e.etat).length;if(n)m.push(`${clean1(r.nom)||'Pièce'} : ${n} élément${n>1?'s':''} sans état`)}
+  if(d.meuble==='meuble'){const n=(d.inv||[]).filter(it=>!it.etat||!clean1(it.qte)).length;if(n)m.push(`inventaire : ${n} élément${n>1?'s':''} sans état ou sans quantité`)}
+  if(edlS()){if(!d.dateEntree)m.push('date de l’état des lieux d’entrée');if(!clean1(d.newadr))m.push('nouvelle adresse du locataire')}
+  for(const s of edlSigners())if(!sigImg(s.key))m.push('signature : '+(s.qual==='Bailleur'?'bailleur':s.qual==='Mandataire'?'mandataire':(s.name||s.label.toLowerCase())));
+  return m},
+ missWarn:'Vous pouvez quand même produire le PDF, mais un état des lieux incomplet protège moins bien les deux parties.',
+ mailLab:'Autres destinataires (mails séparés par des virgules)',mailHint:'Facultatif',mailBtn:'Envoyer à toutes les parties (PDF joint)',
+ reminders(){const L=[];
+  if(!edlS()){if(d.edlDate)L.push({t:'État des lieux d’entrée : dernier jour pour le faire compléter',date:addD(d.edlDate,10),desc:'Le locataire peut demander au bailleur de compléter l’état des lieux d’entrée dans les 10 jours qui suivent son établissement. En cas de refus : commission départementale de conciliation.'});
+   if(d.chauffe)L.push({t:'Chauffage : fin du premier mois de chauffe',date:addMonths(d.chauffe,1),desc:'Pour les éléments de chauffage, le locataire peut demander à compléter l’état des lieux d’entrée pendant le premier mois de la période de chauffe.'})}
+  else if(d.bail!=='mobilite'){const lim=depotLim(),cf=edlConf(),c=d.remise||d.edlDate,sup=d.remise?'':' Date calculée à partir de la date de l’état des lieux : vérifiez la date de remise des clés.';if(lim)L.push({t:cf?'Dépôt de garantie : date limite de restitution':'Dépôt de garantie : date limite de restitution (à vérifier)',date:lim,desc:(cf==='oui'?'Le bailleur doit avoir rendu le dépôt de garantie (1 mois : aucune évolution relevée par rapport à l’état des lieux d’entrée).':cf==='non'?'Le bailleur doit avoir rendu le dépôt de garantie (2 mois : évolutions relevées par rapport à l’état des lieux d’entrée).':`Délai de 1 mois (${fr(addMonths(c,1))}) si l’état des lieux de sortie est conforme à celui d’entrée, 2 mois sinon : l’appli n’a pas pu comparer entièrement les deux états des lieux. Rappel fixé à 2 mois par prudence.`)+sup+' Sinon : relance, puis commission départementale de conciliation ou conciliateur de justice.'})}
+  return L},
+ fname:()=>`EDL_${edlS()?'sortie':'entree'}_${fnPart(d.logville)||'logement'}_${d.edlDate||today}.pdf`,
+ mail(){const to=edlEmails().join(', ');return {to,subj:`${edlTitle()} — ${clean1(logAdr())||'logement'}`,body:`Bonjour,\n\nVeuillez trouver ci-joint votre exemplaire de l’${edlS()?'état des lieux de sortie':'état des lieux d’entrée'} du logement situé ${clean1(logAdr())||'…'}, établi le ${fr(d.edlDate)||'…'} et signé par les parties.\n\nConservez-le avec le bail.\n\nCordialement`}},
+ async build(){const b=await edlPDF();if(d.phase==='entree')archiveEntree();return b}
+};
+document.addEventListener('input',e=>{
+ if(doc!==EDL)return;const t=e.target;if(t.matches('[data-addph]'))return;
+ // Changer entrée ↔ sortie : les signatures portaient sur l'autre document, elles sont retirées. Une entrée déjà produite (archivée) ne devient pas une sortie : on passe par un nouveau document.
+ if(t.dataset.k==='phase'&&t.value!==d.phase){
+  if(t.value==='sortie'&&edlArch().some(a=>a.edlId===d.edlId)){e.stopImmediatePropagation();edlPhaseBlock=1;keepScroll();return}
+  for(const k of Object.keys(d))if(/^(sig|lu_)/.test(k))delete d[k];edlPhaseBlock=0}
+ if(t.dataset.row){const L=d[t.dataset.row],i=+t.dataset.i;if(Array.isArray(L)&&L[i]){L[i][t.dataset.rk]=t.value;save();if(t.dataset.rr)keepScroll()}return}
+ if(t.dataset.room&&(t.dataset.ek||t.dataset.rk)){const r=room(t.dataset.room);if(!r)return;
+  if(t.dataset.el){const el=r.els.find(x=>x.id===t.dataset.el);if(el){el[t.dataset.ek]=t.value;const bd=document.querySelector(`[data-badge="${el.id}"]`);if(bd)bd.innerHTML=badge(el)}}else{r[t.dataset.rk]=t.value;if(t.dataset.rk==='nom')d._roomsEdited=1}save()}
+});
+document.addEventListener('click',e=>{
+ if(doc!==EDL)return;const t=e.target;let b;
+ if((b=t.closest('[data-etat]'))){const r=room(b.dataset.room),el=r&&r.els.find(x=>x.id===b.dataset.el);if(!el)return;el.etat=b.dataset.etat;save();
+  b.parentElement.querySelectorAll('button').forEach(x=>{const on=x===b;x.className=on?'on '+x.dataset.etat:'';x.setAttribute('aria-pressed',on)});
+  const bd=document.querySelector(`[data-badge="${el.id}"]`);if(bd)bd.innerHTML=badge(el);const c=$('#elcount');if(c)c.textContent=roomCount(r);return}
+ if((b=t.closest('[data-eladd]'))){const r=room(b.dataset.eladd);if(!r)return;r.els.push({id:uid(),lib:'Nouvel élément',etat:'',com:'',fixed:0});d._roomsEdited=1;save();keepScroll();const l=document.querySelectorAll('.ellib');const last=l[l.length-1];if(last){last.focus({preventScroll:true});last.select()}return}
+ if((b=t.closest('[data-eldel]'))){const r=room(b.dataset.room);if(!r)return;r.els=r.els.filter(x=>x.id!==b.dataset.eldel||x.fixed);d._roomsEdited=1;save();keepScroll();return}
+ if((b=t.closest('[data-rowadd]'))){const k=b.dataset.rowadd,D={cpt:{type:'autre'},cles:{type:'autre',nb:''},locs:{},inv:{lib:'',piece:'',qte:'1',etat:'',com:''}};if(!Array.isArray(d[k]))d[k]=[];d[k].push({id:uid(),...(D[k]||{})});save();keepScroll();return}
+ if((b=t.closest('[data-rowdel]'))){const k=b.dataset.rowdel;if(Array.isArray(d[k])){const [x]=d[k].splice(+b.dataset.i,1);if(k==='locs'&&x&&x.id)for(const kk of ['sigL_'+x.id,'lu_sigL_'+x.id])for(const sf of ['','t'])delete d[kk+sf]}save();keepScroll();return}
+ if((b=t.closest('[data-roomadd]'))){const ty=($('#roomtpl')||{}).value||'autre',base=(ROOM_TPL[ty]||ROOM_TPL.autre).n,R=d.rooms||(d.rooms=[]);
+  const same=R.filter(r=>r.type===ty).length;let nom=ty==='chambre'?`Chambre ${same+1}`:same?`${base} ${same+1}`:base;R.push(newRoom(ty,nom));d._roomsEdited=1;save();keepScroll();return}
+ if((b=t.closest('[data-roomup],[data-roomdown]'))){const R=d.rooms||[],id=b.dataset.roomup||b.dataset.roomdown,i=R.findIndex(r=>r.id===id),j=b.dataset.roomup?i-1:i+1;if(i<0||j<0||j>=R.length)return;[R[i],R[j]]=[R[j],R[i]];d._roomsEdited=1;save();keepScroll();return}
+ if((b=t.closest('[data-roomdel]'))){edlPendDel=b.dataset.roomdel;keepScroll();return}
+ if((b=t.closest('[data-roomdelno]'))){edlPendDel=null;keepScroll();return}
+ if((b=t.closest('[data-roomdelok]'))){const id=b.dataset.roomdelok,del=myPh().filter(p=>p.room===id);for(const p of del){if(purls.has(p.id)){URL.revokeObjectURL(purls.get(p.id));purls.delete(p.id)}IDB.del(p.id).catch(()=>{})}
+  const ids=new Set(del.map(p=>p.id));photos=photos.filter(p=>!ids.has(p.id));d.rooms=(d.rooms||[]).filter(r=>r.id!==id);edlPendDel=null;d._roomsEdited=1;save();keepScroll();return}
+ if((b=t.closest('[data-reprise]'))){edlReprendre(b.dataset.reprise);keepScroll();return}
+ if(t.closest('[data-edlsortie]')){const old=d.edlId,del=EDL.onReset(),ids=new Set(del.map(p=>p.id));for(const p of del){if(purls.has(p.id)){URL.revokeObjectURL(purls.get(p.id));purls.delete(p.id)}IDB.del(p.id).catch(()=>{})}photos=photos.filter(p=>!ids.has(p.id));
+  d={};EDL.init(d);d.phase='sortie';edlReprendre(old);edlPhaseBlock=0;save();cur=1;render();return}
+ if((b=t.closest('[data-allbon]'))){const r=room(b.dataset.allbon);if(!r)return;for(const el of r.els)if(!el.etat)el.etat='bon';save();keepScroll();return}
+ if((b=t.closest('[data-allin]'))){const r=room(b.dataset.allin);if(!r)return;for(const el of r.els)if(!el.etat&&el.etatIn)el.etat=el.etatIn;save();keepScroll();return}
+ if(t.closest('#todepot')){edlToDepot();return}
+});
+
+const DOCS={temoin:TEMOIN,demeure:DEMEURE,dette:DETTE,heberg:HEBERG,animal:ANIMAL,retract:RETRACT,resil:RESIL,vol:VOL,preavis:PREAVIS,travaux:TRAVAUX,energie:ENERGIE,colis:COLIS,procu:PROCU,fps:FPS,fraude:FRAUDE,honneur:HONNEUR,recours:RECOURS,conformite:CONFORMITE,sepa:SEPA,insalubre:INSALUBRE,depot:DEPOT,demission:DEMISSION,frais:FRAIS,echeancier:ECHEANCIER,ast:AST,edl:EDL};
+async function finish(pdf){const c=(doc&&doc.creator)||'Attestations faciles - Vitfix';pdf.setAuthor('');pdf.setCreator(c);pdf.setProducer(c);return await pdf.save()}
 
 /* ================= Photos (pièce d'identité du témoin) ================= */
 let photos=[];const purls=new Map();
-const myPh=()=>photos.filter(p=>(p.doc||'temoin')===view);
+const myPh=()=>photos.filter(p=>(p.doc||'temoin')===view&&(!doc||!doc.phMine||doc.phMine(p)));
 const phCount=()=>{const n=myPh().length;return n?n+' photo'+(n>1?'s':''):'Aucune photo'};
 const IDB=(()=>{let p;
  const db=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('attestations',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
@@ -2018,13 +2579,14 @@ const IDB=(()=>{let p;
  return{all:()=>tx('readonly',s=>s.getAll()),put:o=>tx('readwrite',s=>s.put(o)),del:id=>tx('readwrite',s=>s.delete(id)),clear:()=>tx('readwrite',s=>s.clear())};
 })();
 const purl=p=>{if(!purls.has(p.id))purls.set(p.id,URL.createObjectURL(p.blob));return purls.get(p.id)};
-async function shrink(file){
+async function shrink(file,opt){
+ const MX=(opt&&opt.max)||1600,Q=(opt&&opt.q)||.82;
  let src;
  try{src=await createImageBitmap(file,{imageOrientation:'from-image'})}
  catch(e){src=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('format d’image non pris en charge'));im.src=URL.createObjectURL(file)})}
- const sc=Math.min(1,1600/Math.max(src.width,src.height)),w=Math.round(src.width*sc),h=Math.round(src.height*sc);
+ const sc=Math.min(1,MX/Math.max(src.width,src.height)),w=Math.round(src.width*sc),h=Math.round(src.height*sc);
  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(src,0,0,w,h);
- const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));if(!blob)throw new Error('conversion impossible');
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',Q));if(!blob)throw new Error('conversion impossible');
  return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),blob,w,h,t:Date.now()};
 }
 const phLab=i=>(doc.phLabels||[])[i]||'Photo '+(i+1);
@@ -2037,10 +2599,13 @@ function photosHTML(){
 }
 document.addEventListener('change',async e=>{
  if(!e.target.matches('[data-addph]'))return;
- const files=[...e.target.files].slice(0,doc.maxPh-myPh().length);let err='';
- for(const f of files){try{const p=await shrink(f);p.doc=view;photos.push(p);try{await IDB.put(p)}catch(x){}}catch(x){err=x.message||String(x)}}
- keepScroll();
- if(err)$('#phmsg').innerHTML=`<div class="msg err">La photo n’a pas pu être ajoutée : ${esc(err)}</div>`;
+ const room=e.target.dataset.room||'',all=[...e.target.files];let left=doc.maxPh-myPh().length;
+ if(room&&doc.roomPhotos)left=Math.min(left,(doc.roomMax?doc.roomMax(room):doc.maxPhRoom||doc.maxPh)-myPh().filter(p=>p.room===room).length);
+ const files=all.slice(0,Math.max(0,left));let err='';
+ for(const f of files){try{const p=await shrink(f,doc.shrinkOpt);p.doc=view;if(doc.phMeta)Object.assign(p,doc.phMeta(room));photos.push(p);try{await IDB.put(p)}catch(x){}}catch(x){err=x.message||String(x)}}
+ keepScroll();const pm=$('#phmsg');
+ if(pm&&err)pm.innerHTML=`<div class="msg err">La photo n’a pas pu être ajoutée : ${esc(err)}</div>`;
+ else if(pm&&all.length>files.length)pm.innerHTML=`<div class="msg err">${files.length?`${files.length} photo${files.length>1?'s':''} ajoutée${files.length>1?'s':''} sur ${all.length} : `:'Photo non ajoutée : '}limite atteinte (${esc(doc.phLimit||doc.maxPh+' photos au maximum')}).</div>`;
 });
 
 
@@ -2110,7 +2675,7 @@ const Ads=(()=>{
    Android (appli) : ouvre l'agenda du téléphone avec l'événement prérempli (module natif CalendarIntent).
    Ailleurs (iPhone, ordinateur, version web) : fichier .ics avec deux alarmes (3 jours avant et la veille à 9 h). */
 const Agenda=(()=>{
- const P=(NATIVE&&CAP.Plugins)||{},TODAY=new Date().toISOString().slice(0,10);
+ const P=(NATIVE&&CAP.Plugins)||{},TODAY=localISO();
  const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  const frd=iso=>{const [y,m,dd]=iso.split('-');return `${dd}/${m}/${y}`};
  const next=iso=>{const t=new Date(iso+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+1);return t.toISOString().slice(0,10)};
@@ -2126,7 +2691,7 @@ const Agenda=(()=>{
  const ok=list=>(list||[]).filter(r=>r&&r.date&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date>=TODAY);
  function html(list){
   const L=ok(list);if(!L.length)return '';
-  return `<div class="note agenda" style="margin-top:16px"><p><b>📅 Ne laissez pas passer la date</b></p><p>Ajoutez ${L.length>1?'ces dates':'cette date'} à l’agenda de votre téléphone pour être prévenu à temps.</p>
+  return `<div class="note agenda" style="margin-top:16px"><p><b>📅 Ne laissez pas passer la date</b></p><p>Ajoutez ${L.length>1?'ces dates':'cette date'} à votre agenda (téléphone ou ordinateur) pour être prévenu à temps.</p>
 ${L.map((r,i)=>`<button type="button" class="btn" data-agenda="${i}" style="width:100%;margin-top:8px;min-height:48px;height:auto;padding:8px 12px;text-align:center">${e(r.t)}<br><span style="font-weight:500;font-size:14px">${frd(r.date)} — ajouter à mon agenda</span></button>`).join('')}
 <p class="agmsg" style="font-size:13px;margin-top:8px"></p></div>`;
  }
@@ -2155,6 +2720,7 @@ function reminders(){
  if(id==='fps')R('Dernier jour pour contester le FPS',fpsFin(),'Le recours administratif préalable (RAPO) doit être envoyé à la commune ou à la société indiquée sur l’avis de paiement.');
  if(id==='recours')R('Date limite du recours',recoursFin(),'Le recours amiable doit être envoyé avant cette date.');
  if(id==='energie')R('Sans réponse : saisir le médiateur',addMonths(sent,2),'Deux mois après la réclamation, sans réponse satisfaisante, vous pouvez saisir gratuitement le médiateur (énergie ou eau).');
+ if(doc&&typeof doc.reminders==='function')for(const r of doc.reminders())R(r.t,r.date,r.desc);
  if(id==='ast'&&d.fin)R('Fin de l’autorisation de sortie du territoire',d.fin,`L’autorisation de sortie du territoire${clean1(d.e_prenom)?' de '+clean1(d.e_prenom):''} n’est plus valable après cette date.`);
  }catch(x){}
  return L;
@@ -2167,9 +2733,13 @@ function open(id){
  try{d=JSON.parse(localStorage.getItem(doc.key)||'{}')}catch(e){d={}}
  doc.init(d);cur=Math.min(+(d._step||0),doc.steps.length-1);
 }
-const save=()=>{if(doc)try{localStorage.setItem(doc.key,JSON.stringify(d))}catch(e){}};
+function quota(on){let q=document.getElementById('quota');if(!on){if(q)q.remove();return}
+ if(!q){q=document.createElement('div');q.id='quota';q.setAttribute('role','alert');document.body.appendChild(q)}
+ q.textContent=(doc&&doc.quotaMsg)||'Mémoire pleine : vos dernières réponses n’ont pas pu être enregistrées. Supprimez des photos ou d’anciens documents.'}
+const save=()=>{if(!doc)return;try{localStorage.setItem(doc.key,JSON.stringify(d));quota(false)}catch(e){quota(true)}};
 const ONLY=window.ATTEST_ONLY&&DOCS[window.ATTEST_ONLY]?window.ATTEST_ONLY:null;
-{const v=ONLY||new URLSearchParams(location.search).get('doc')||localStorage.getItem('attest_view');if(DOCS[v])open(v)}
+const EXTRA=ONLY?[].concat(window.ATTEST_ONLY_EXTRA||[]).filter(x=>DOCS[x]&&x!==ONLY):[];
+{const v=ONLY||new URLSearchParams(location.search).get('doc')||(ONLY?null:localStorage.getItem('attest_view2'));if(DOCS[v])open(v)}
 
 const sigHTML=hint=>`<div class="f"><span class="lab">Votre signature</span><canvas class="sig" id="sigT"></canvas><div class="sigbar"><span>${hint}</span><button type="button" class="link" data-clear="sig">Effacer</button></div></div>`;
 function fieldHTML(f){
@@ -2179,20 +2749,46 @@ function fieldHTML(f){
  if(f.ty==='area')inner=`<textarea id="${id}" data-k="${f.k}"${f.big?' class="big"':''}>${esc(v)}</textarea>`;
  else if(f.ty==='check')inner=`<div class="opts" role="group">${f.o.map(([val,lab])=>`<label class="opt"><input type="checkbox" name="${f.k}" value="${val}" data-k="${f.k}" data-ty="check" ${Array.isArray(v)&&v.includes(val)?'checked':''}><span>${lab}</span></label>`).join('')}</div>`;
  else if(f.ty==='radio')inner=`<div class="opts" role="group">${f.o.map(([val,lab])=>`<label class="opt"><input type="radio" name="${f.k}" value="${val}" data-k="${f.k}" data-ty="radio" ${v===val?'checked':''}><span>${lab}</span></label>`).join('')}</div>`;
- else inner=`<input id="${id}" data-k="${f.k}" type="${f.ty}" value="${esc(v)}"${f.ty==='tel'?' inputmode="numeric"':''}${f.ty==='email'?' inputmode="email"':''}${f.ac?` autocomplete="${f.ac}"`:''}>`;
+ else inner=`<input id="${id}" data-k="${f.k}" type="${f.ty}" value="${esc(v)}"${f.ty==='tel'?' inputmode="numeric"':''}${f.ty==='email'?' inputmode="email"':''}${f.ac?` autocomplete="${f.ac}"`:''}${f.ph?` placeholder="${esc(f.ph)}"`:''}>`;
  const lab=(f.ty==='radio'||f.ty==='check')?`<span class="lab">${f.l}</span>`:`<label for="${id}">${f.l}</label>`;
  return `<div class="f${f.sub?' sub':''}">${lab}${inner}${f.h?`<small>${f.h}</small>`:''}</div>`;
 }
 function homeHTML(){
- return `<div class="docs">${CATALOG.map(c=>`<button type="button" class="doc" ${c.soon?'disabled':`data-open="${c.id}"`}><span class="ico">${ICON}</span><span><b>${esc(c.t)}</b><span>${esc(c.s)}</span></span>${c.soon?'<i>Bientôt</i>':''}</button>`).join('')}</div>
- <p class="indep"><b>Application indépendante</b>, éditée par Vitfix. Elle n’est ni éditée ni validée par l’administration française. Les formulaires officiels et leurs notices sont disponibles gratuitement sur service-public.fr. Cette application ne remplace pas le conseil d’un avocat.</p>${Ads.hasPrivacy()?'<p class="indep"><button type="button" class="link" id="adpriv">Choix de confidentialité (publicités)</button></p>':''}`;
+ const byId=Object.fromEntries(CATALOG.map(c=>[c.id,c])),seen=new Set(CATS.flatMap(x=>x[1]));
+ const groups=CATS.map(([n,ids])=>[n,ids.map(i=>byId[i]).filter(Boolean)]).concat([['Autres documents',CATALOG.filter(c=>!seen.has(c.id))]]).filter(g=>g[1].length);
+ const card=c=>`<button type="button" class="card" ${c.soon?'disabled':`data-open="${c.id}"`} data-q="${esc(' '+qWords(c.t+' '+c.s+' '+(KW[c.id]||'')).join(' '))}"><h3>${esc(c.t)}</h3><span>${esc(c.s)}</span>${c.soon?'<i>Bientôt</i>':''}</button>`;
+ return `<div id="cards">${groups.map(([n,l])=>`<section class="cat"><h2>${esc(n)}</h2><div class="cards">${l.map(card).join('')}</div></section>`).join('')}</div>
+ <div class="noresult" id="noresult" hidden><p><b>Aucun document ne correspond à votre recherche.</b></p><p>Essayez un autre mot : « loyer », « banque », « travail », « voisin »… ou <button type="button" class="link" id="qclear">voir tous les documents</button>.</p></div>
+ <p class="indep"><b>Application indépendante</b>, éditée par Vitfix. Elle n’est ni éditée ni validée par l’administration française. Les formulaires officiels et leurs notices sont disponibles gratuitement sur service-public.fr. Cette application ne remplace pas le conseil d’un avocat.</p>
+ <details class="indep"><summary><b>Sources officielles</b></summary><p>Les informations de l’appli sont tirées de ces sources publiques :</p><ul>${CATALOG.filter(c=>SOURCES[c.id]&&!c.soon).map(c=>`<li>${esc(c.t)} : ${srcA(SOURCES[c.id])}</li>`).join('')}</ul></details>${Ads.hasPrivacy()?'<p class="indep"><button type="button" class="link" id="adpriv">Choix de confidentialité (publicités)</button></p>':''}`;
+}
+/* Recherche de l'accueil : chaque mot utile tapé doit être le DÉBUT d'un mot du titre, de la description ou des mots-clés
+   (« demen » trouve « demenagement », mais « chat » ne trouve pas « achat »). Les petits mots et les mots génériques
+   (« mon », « de », « formulaire », « modèle », « lettre »…) sont ignorés, pour qu'une phrase dictée fonctionne. */
+const qWords=s=>plain(s).replace(/[^a-z0-9]+/g,' ').split(' ').filter(Boolean);
+const QSTOP=new Set('a au aux c ce ces d de des du en et j je l la le les m ma me mes moi mon n ne ou par pas pour qu que qui s sa se ses son sur t ta te tes ton un une votre vos notre nos leur avec chez comment faire fait veux voudrais besoin aide modele modeles formulaire formulaires lettre lettres courrier courriers document documents exemple gratuit gratuite'.split(' '));
+function filterHome(){
+ const qi=$('#q'),box=$('#cards');if(!qi||!box)return;
+ const words=qWords(qi.value).filter(w=>!QSTOP.has(w)).map(w=>w.length>3?w.replace(/s$/,''):w);
+ let n=0;
+ box.querySelectorAll('.cat').forEach(sec=>{let k=0;
+  sec.querySelectorAll('.card').forEach(c=>{const hay=c.dataset.q,ok=words.every(w=>hay.includes(' '+w));c.hidden=!ok;if(ok)k++});
+  sec.hidden=!k;n+=k});
+ const nr=$('#noresult');if(nr)nr.hidden=!!n;
+ const qn=$('#qn');if(qn)qn.textContent=words.length?(n?`${n} document${n>1?'s':''} trouvé${n>1?'s':''}`:'Aucun document trouvé'):'';
+}
+if($('#q')){
+ $('#q').addEventListener('input',()=>{filterHome();const t=$('main').offsetTop-$('#hsearch').offsetHeight;if(window.scrollY>t)window.scrollTo({top:t})});
+ $('#q').addEventListener('keydown',e=>{if(e.key==='Escape'){e.target.value='';filterHome()}else if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+ document.addEventListener('click',e=>{if(e.target.closest('#qclear')){$('#q').value='';filterHome();$('#q').focus()}});
 }
 function render(){
- localStorage.setItem('attest_view',view);
+ try{if(!ONLY)localStorage.setItem('attest_view2',view)}catch(e){}
  const home=view==='home';
  $('#home').hidden=home;$('#progw').hidden=home;$('#nav').hidden=home;
- if(home){$('#title').textContent='Attestations faciles';$('#sub').textContent='Vos documents remplis pas à pas, signés et envoyés en PDF';$('#dots').innerHTML='';$('#view').innerHTML=homeHTML();window.scrollTo({top:0});return}
- const S=doc.steps,s=S[cur];d._step=cur;save();
+ const hs=$('#hsearch');if(hs)hs.hidden=!home;document.body.classList.toggle('is-home',home);
+ if(home){$('#title').textContent='Attestations faciles';$('#sub').textContent='Vos documents remplis pas à pas, signés et envoyés en PDF';$('#dots').innerHTML='';$('#view').innerHTML=homeHTML();filterHome();window.scrollTo({top:0});return}
+ let S=doc.steps;if(cur>S.length-1)cur=S.length-1;if(cur<0)cur=0;S=doc.steps;const s=S[cur];d._step=cur;save();
  $('#title').textContent=doc.title;$('#sub').textContent=doc.sub;
  $('#bar').style.width=((cur+1)/S.length*100)+'%';
  $('#dots').innerHTML=S.map((x,i)=>`<button type="button" data-go="${i}" class="${i===cur?'on':i<cur?'done':''}" aria-label="Étape ${i+1} : ${esc(x.t)}">${i+1}</button>`).join('');
@@ -2201,10 +2797,13 @@ function render(){
  h+=s.fields.map(fieldHTML).join('');
  if(s.post)h+=s.post();
  if(s.recap)h+=recapHTML();
+ if(cur===0&&view!=='insalubre')h+=srcHTML(view);
  $('#view').innerHTML=`<form class="step" id="step" autocomplete="on">${h}</form>`;
  $('#step').addEventListener('submit',e=>e.preventDefault());
- $('#prev').textContent=cur===0?(ONLY?'Précédent':'Documents'):'Précédent';if(ONLY){$('#prev').disabled=cur===0;$('#home').hidden=true}
- $('#next').textContent=cur===S.length-1?(ONLY?'Nouveau signalement':'Nouveau document'):cur===S.length-2?'Voir le récapitulatif':cur===0?'Commencer':'Suivant';
+ $('#prev').textContent=cur===0?(ONLY&&view===ONLY?'Précédent':ONLY?'Retour':'Documents'):'Précédent';$('#prev').disabled=false;
+ if(ONLY){$('#prev').disabled=cur===0&&view===ONLY;$('#home').hidden=view===ONLY;$('#home').textContent='‹ Retour à '+(DOCS[ONLY].backLabel||'l’accueil')}else $('#home').textContent='‹ Documents';
+ $('#next').textContent=cur===S.length-1?(ONLY&&(view===ONLY||EXTRA.includes(view))&&doc.newLabel?doc.newLabel:'Nouveau document'):cur===S.length-2?'Voir le récapitulatif':cur===0?'Commencer':'Suivant';
+ $('#next').classList.toggle('pri',!(cur===S.length-1&&doc.actionsTop));
  (s.pads||[]).forEach(([id,k])=>setupPad(id,k));
  if(s.recap)bindRecap();
  window.scrollTo({top:0});
@@ -2219,15 +2818,16 @@ function recapHTML(){
   const rows=FLAT.filter(f=>f.step===i&&(!f.if||f.if(d))&&!doc.recapSkip.includes(f.k)).map(f=>[f.l,show(f)]).filter(r=>r[1]).concat(doc.recapMore(i),s.recapRows?s.recapRows():[]);
   return `<section><h3>${esc(s.t)}<button type="button" class="link" data-go="${i}">Modifier</button></h3>${rows.length?`<dl>${rows.map(r=>`<dt>${esc(r[0].length>70?r[0].slice(0,60)+'…':r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:'<small style="color:var(--mute)">Non renseigné</small>'}</section>`}).join('');
  const m=doc.missing();
- return `${m.length?`<div class="note warn"><p class="miss">À compléter : ${esc(m.join(', '))}.</p><p>${doc.missWarn}</p></div>`:''}
- ${doc.recapBefore?doc.recapBefore():''}
- <div class="recap">${groups}</div>
- <div class="actions">
-  <div class="f" style="margin:6px 0 0"><label for="mailto">Envoyer à (mail)</label><input id="mailto" type="email" inputmode="email" data-k="mailto" value="${esc(d.mailto||'')}" placeholder="${esc(doc.mailHint)}"></div>
-  <button type="button" class="btn pri" id="mail">Envoyer par mail (PDF joint)</button>
+ const act=`<div class="actions"${doc.actionsTop?' style="margin:0 0 16px"':''}>
+  <div class="f" style="margin:6px 0 0"><label for="mailto">${esc(doc.mailLab||'Envoyer à (mail)')}</label><input id="mailto" type="email" inputmode="email" data-k="mailto" value="${esc(d.mailto||'')}" placeholder="${esc(doc.mailHint)}"></div>
+  <button type="button" class="btn pri" id="mail">${esc(doc.mailBtn||'Envoyer par mail (PDF joint)')}</button>
   <button type="button" class="btn" id="dl">Enregistrer le PDF</button>
   <p class="mailbox">${NATIVE?'Choisissez Gmail ou Outlook dans la liste : le PDF est joint automatiquement.':'Le PDF est joint si votre navigateur le permet ; sinon, enregistrez-le puis joignez-le au mail.'}</p>
- </div>${Agenda.html(reminders())}${FLAT.some(f=>f.k==='dnom')?lrarBlock():''}${doc.recapAfter?doc.recapAfter():''}<div id="out"></div>`;
+ ${doc.actionsTop?'<div id="out"></div>':''}</div>`;
+ return `${m.length?`<div class="note warn"><p class="miss">À compléter : ${esc(m.join(', '))}.</p><p>${doc.missWarn}</p></div>`:''}
+ ${doc.recapBefore?doc.recapBefore():''}${doc.actionsTop?act:''}
+ <div class="recap">${groups}</div>
+ ${doc.actionsTop?'':act}${Agenda.html(reminders())}${FLAT.some(f=>f.k==='dnom')?lrarBlock():''}${doc.recapAfter?doc.recapAfter():''}${doc.actionsTop?'':'<div id="out"></div>'}`;
 }
 
 document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k||!doc)return;
@@ -2241,13 +2841,13 @@ document.addEventListener('click',e=>{
  const c=e.target.closest('[data-clear]');if(c){const k=c.dataset.clear;delete d[k];delete d[k+'t'];save();keepScroll();return}
  const dp=e.target.closest('[data-delph]');if(dp){const id=dp.dataset.delph;photos=photos.filter(x=>x.id!==id);if(purls.has(id)){URL.revokeObjectURL(purls.get(id));purls.delete(id)}IDB.del(id).catch(()=>{});keepScroll()}
 });
-const goHome=()=>{if(ONLY)return;view='home';doc=null;render()};
+const goHome=()=>{if(ONLY){if(view!==ONLY){open(ONLY);render()}return}view='home';doc=null;render()};
 document.addEventListener('click',e=>{if(e.target.closest('#adpriv'))Ads.showPrivacy()});
 $('#home').onclick=goHome;
 $('#prev').onclick=()=>{if(cur>0){cur--;render()}else goHome()};
 $('#next').onclick=()=>{
- if(cur===doc.steps.length-1){const ok=$('#out');ok.innerHTML=`<div class="msg">Effacer toutes les réponses${doc.maxPh?', les signatures et les photos':' et les signatures'}, et commencer un nouveau document ? <button type="button" class="link" id="reset">Oui, effacer</button></div>`;
-  $('#reset').onclick=()=>{d={};doc.init(d);save();for(const p of myPh()){if(purls.has(p.id)){URL.revokeObjectURL(purls.get(p.id));purls.delete(p.id)}IDB.del(p.id).catch(()=>{})}photos=photos.filter(p=>(p.doc||'temoin')!==view);cur=0;render()};ok.scrollIntoView({behavior:'smooth'});return}
+ if(cur===doc.steps.length-1){const ok=$('#out');ok.innerHTML=`<div class="msg">${doc.resetMsg?esc(doc.resetMsg):`Effacer toutes les réponses${doc.maxPh?', les signatures et les photos':' et les signatures'}, et commencer un nouveau document ?`} <button type="button" class="link" id="reset">Oui, effacer</button></div>`;
+  $('#reset').onclick=()=>{const del=doc.onReset?doc.onReset():myPh(),ids=new Set(del.map(p=>p.id));for(const p of del){if(purls.has(p.id)){URL.revokeObjectURL(purls.get(p.id));purls.delete(p.id)}IDB.del(p.id).catch(()=>{})}photos=photos.filter(p=>!ids.has(p.id));d={};doc.init(d);save();cur=0;render()};ok.scrollIntoView({behavior:'smooth'});return}
  cur++;render()};
 
 /* ================= Écriture au doigt ================= */
@@ -2288,13 +2888,13 @@ async function sendMail(bytes,parts,dialog){
  const {to,subj,body}=parts;
  if(NATIVE){const pre=await nativeSend(bytes,parts,dialog);return pre||!to?'Mail prêt avec le PDF joint : vérifiez puis envoyez.':'Dans le mail, saisissez le destinataire : <b>'+esc(to)+'</b>'}
  const file=new File([bytes],doc.fname(),{type:'application/pdf'});
- if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:subj,text:body,files:[file]});return to?'Destinataire à saisir : <b>'+esc(to)+'</b>':'Partagé.'}
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({title:subj,text:body,files:[file]});return to?'Destinataire à saisir : <b>'+esc(to)+'</b>':'Partagé.'}catch(e){if(cancelled(e)&&!/NotAllowed/i.test(String(e&&e.name)))throw e}}
  webDownload(bytes);
  const href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;location.href=href;
  return `PDF téléchargé. <a href="${href}">Ouvrir le mail prêt à envoyer</a> puis joignez-y le PDF.`;
 }
 async function saveBytes(bytes,model){
- if(NATIVE){try{const {Filesystem}=CAP.Plugins;await Filesystem.writeFile({path:'Attestations/'+doc.fname(model),data:b64(bytes),directory:'DOCUMENTS',recursive:true});return 'PDF enregistré dans Documents › Attestations : '+esc(doc.fname(model))+'.'}
+ if(NATIVE){try{const {Filesystem}=CAP.Plugins;const dir=doc.folder||'Attestations';await Filesystem.writeFile({path:dir+'/'+doc.fname(model),data:b64(bytes),directory:'DOCUMENTS',recursive:true});return 'PDF enregistré dans Documents › '+esc(dir)+' : '+esc(doc.fname(model))+'.'}
   catch(err){await nativeSend(bytes,{...doc.mail(),to:''},'Enregistrer le PDF',model);return 'Choisissez où enregistrer le PDF (Fichiers, Drive…).'}}
  const url=webDownload(bytes,model);return 'Si le téléchargement ne démarre pas, <a href="'+url+'" target="_blank" rel="noopener">ouvrez le PDF ici</a>.';
 }
@@ -2313,7 +2913,7 @@ render();
 Ads.init();
 IDB.all().then(a=>{photos=(a||[]).sort((x,y)=>x.t-y.t);if(doc&&doc.maxPh){const s=doc.steps[cur];if(s.recap||s.photos)render()}}).catch(()=>{});
 window.addEventListener('resize',()=>{if(doc)(doc.steps[cur].pads||[]).forEach(([id,k])=>setupPad(id,k))});
-if(NATIVE&&CAP.Plugins.App)CAP.Plugins.App.addListener('backButton',()=>{if(view==='home')CAP.Plugins.App.exitApp();else if(cur>0){cur--;render()}else goHome()});
+if(NATIVE&&CAP.Plugins.App)CAP.Plugins.App.addListener('backButton',()=>{const qi=$('#q');if(view==='home'&&qi&&qi.value){qi.value='';filterHome()}else if(view==='home')CAP.Plugins.App.exitApp();else if(cur>0){cur--;render()}else goHome()});
 if(NATIVE&&CAP.Plugins.SplashScreen)CAP.Plugins.SplashScreen.hide();
-window.__attest={build:(id,model)=>{open(id);return DOCS[id].build(model)},letter:()=>letter()};
+window.__attest={build:(id,model)=>{open(id);return DOCS[id].build(model)},letter:()=>letter(),edl:{diff:()=>edlDiff(),arch:()=>edlArch(),reminders:()=>reminders(),state:()=>({view,cur,d})}};
 }
