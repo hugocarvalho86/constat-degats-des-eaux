@@ -834,7 +834,128 @@ function itemsTable(p, d) {
   });
   p.y += 4; p.para('Total : ' + money(itemsTotal(d)), { bold: true, size: 10, align: 'right', after: 10 });
 }
-function buildPdf(kind, doc) { doc = doc || ST[kind]; return kind === 'constat' || kind === 'recv' ? pdfConstat(doc) : pdfLetter(kind, doc); }
+
+/* ---------- Formulaire officiel (constat amiable IRSI) ----------
+   Le constat est rempli sur le modèle officiel ../constat.pdf avec pdf-lib (../pdf-lib.min.js),
+   comme dans l'appli actuelle. Repli sur le PDF maison si le modèle ne se charge pas. */
+var OFF = { tpl: null, lib: null };
+function offLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  if (OFF.lib) return OFF.lib;
+  OFF.lib = new Promise(function (ok, ko) { var sc = document.createElement('script'); sc.src = '../pdf-lib.min.js'; sc.onload = function () { window.PDFLib ? ok(window.PDFLib) : ko(new Error('pdf-lib absent')); }; sc.onerror = function () { OFF.lib = null; ko(new Error('pdf-lib introuvable')); }; document.head.appendChild(sc); });
+  return OFF.lib;
+}
+function offTpl() {
+  if (OFF.tpl) return Promise.resolve(OFF.tpl);
+  return fetch('../constat.pdf').then(function (r) { if (!r.ok) throw new Error('modèle PDF introuvable'); return r.arrayBuffer(); }).then(function (b) { OFF.tpl = b; return b; });
+}
+var OFF_H = 841.89;
+var OFF_L = {
+  adresse: [[315.6, 553.7, 96.4], [162.2, 553.7, 109.1]], syndic: [[207.4, 553.7, 154.4], [43, 436.6, 167.6]], syndictel: [[459.9, 553.9, 167.6]],
+  nom: [[106, 278.3, 224.9]], adr: [[71.3, 278.3, 237.1], [37.6, 176.7, 249.3]], bat: [[197.8, 217.4, 249.3]], etage: [[245.3, 277.9, 249.3]],
+  mail: [[56.7, 278.3, 261.6], [37.6, 155.9, 273.8]], tel: [[176.1, 278.3, 273.8]], assureur: [[74.2, 176.7, 286.1]], contrat: [[220.6, 278.3, 286.1]],
+  sinistre: [[75.5, 278.3, 310.5]], agent: [[93.6, 169.1, 322.1]], agenttel: [[191, 278.3, 322.1]], agentadr: [[169.1, 278.3, 334.4], [37.6, 278.3, 346.6]],
+  proprio: [[108.5, 278.3, 454], [108.5, 278.3, 467.3], [108.5, 278.3, 480.6]], domdesc: [[37.6, 278.3, 570.1]],
+  rechqui: [[407.5, 548.5, 624.3]], origprec: [[342, 548.5, 644.8]], autretxt: [[136.8, 548.5, 716.3]], entrpq: [[502.8, 548.5, 727], [37.6, 548.5, 737.4]], entrnom: [[127, 548.5, 747.2]], faita: [[68.4, 253.3, 790]]
+};
+var OFF_BX = { type: { maison: [202.1, 118.2], copro: [312.6, 118.2], locatif: [441.9, 118.2] }, neuf: { oui: [255.4, 133.5], non: [285.9, 133.5] },
+  hab: { oui: [210.9, 371.3], non: [240.5, 371.3] }, resil: { oui: [226.1, 382.8], non: [255.7, 382.8] }, meuble: { oui: [226.1, 394.2], non: [255.7, 394.2] },
+  qual: { loc: [98.7, 415.9], prop: [98.7, 488.9], syndic: [98.7, 516.5], gerant: [152.2, 516.5] }, occ: { occ: [109.3, 499.4], nonocc: [165.5, 499.4] }, dom: { oui: [180.9, 551.8], non: [210.8, 551.8] },
+  rech: { non: [315.7, 618.8], oui: [348.9, 618.8] }, ident: { oui: [135.3, 628.9], non: [165.2, 628.9] }, repar: { oui: [329.6, 628.9], non: [359.5, 628.9] },
+  orig: { A: [213.2, 638.5], B: [238.3, 638.5], ailleurs: [263.2, 638.5] },
+  nat: { canal: [37.7, 658.9], appareil: [37.7, 669], cheneau: [37.7, 679.1], infil: [37.7, 689.3], gel: [37.7, 699.4], autre: [37.7, 709.5] },
+  canal1: { commune: [172.5, 658.9], privative: [227.6, 658.9] }, canal2: { alim: [283.4, 658.9], evac: [345.9, 658.9] }, canal3: { acc: [411.4, 658.9], nonacc: [467.9, 658.9] },
+  infil: { toiture: [114.7, 689.8], terrasse: [155.9, 689.8], facade: [203.9, 689.8], fenetre: [246.5, 689.8], joint: [350.6, 689.8] }, entr: { non: [371.4, 720.8], oui: [404.6, 720.8] } };
+/* Données v2 -> cases du formulaire officiel */
+function offData(d) {
+  var j = function () { return [].slice.call(arguments).filter(function (x) { return x && String(x).trim(); }).join(', '); };
+  var o = { adresse: addrSinistre(d), syndic: j(d.syn_nom, d.syn_adr), syndictel: d.syn_tel, date: d.s_date, type: d.s_type, neuf: d.s_moins10,
+    rech: d.c_rech, rechqui: d.c_rech_par, ident: d.c_ident, repar: d.c_ident === 'oui' ? d.c_rep : '', orig: d.c_orig, origprec: d.c_orig_prec,
+    nat: [], canal1: d.n_canal_t, canal2: ({ alimentation: 'alim', evacuation: 'evac' })[d.n_canal_f], canal3: ({ accessible: 'acc', non_accessible: 'nonacc' })[d.n_canal_a],
+    infil: d.n_infil_t || [], autretxt: d.n_autre_p, entr: d.t_oui, entrpq: d.t_pq, entrnom: j(d.t_nom, d.t_adr), faita: d.sig_lieu, le: d.sig_date };
+  [['n_canal', 'canal'], ['n_app', 'appareil'], ['n_chen', 'cheneau'], ['n_infil', 'infil'], ['n_gel', 'gel'], ['n_autre', 'autre']].forEach(function (x) { if (d[x[0]]) o.nat.push(x[1]); });
+  ['A', 'B'].forEach(function (P) {
+    var p = P.toLowerCase(), g = function (k) { return d[p + '_' + k]; };
+    o[P] = { nom: g('nom'), adresse: partyAddr(P, d), bat: g('bat'), etage: g('etage'), mail: g('mail'), tel: g('tel'), assureur: g('ass'), contrat: g('contrat'), sinistre: g('numsin'),
+      agent: g('ag_nom'), agenttel: g('ag_tel'), agentadr: g('ag_adr'), hab: g('habit'), resil: g('resil'), meuble: g('meuble'),
+      qual: ({ locataire: 'loc', proprietaire: 'prop', syndic: 'syndic' })[g('qual')], proprio: j(g('pr_nom'), g('pr_adr'), g('pr_tel')),
+      occ: ({ occupant: 'occ', non_occupant: 'nonocc' })[g('occ')], dom: g('dom'), domdesc: g('dom_nat') };
+  });
+  return o;
+}
+function offImg(pdf, src) {
+  var b64 = String(src || '').split(',')[1]; if (!b64) return Promise.resolve(null);
+  var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return (/^data:image\/png/.test(src) ? pdf.embedPng(u) : pdf.embedJpg(u)).catch(function () { return null; });
+}
+function pdfConstatOfficiel(doc) {
+  var D = offData(doc.d);
+  return Promise.all([offLib(), offTpl()]).then(function (r) {
+    var L = r[0], PDFDocument = L.PDFDocument, StandardFonts = L.StandardFonts, rgb = L.rgb, INK = rgb(0.04, 0.16, 0.45), H = OFF_H;
+    var pdf, font, bold, sigs = {};
+    return PDFDocument.load(r[1]).then(function (x) { pdf = x; return pdf.embedFont(StandardFonts.Helvetica); })
+      .then(function (f) { font = f; return pdf.embedFont(StandardFonts.HelveticaBold); })
+      .then(function (f) { bold = f; return Promise.all(['A', 'B'].map(function (P) { return doc.sigs[P] ? offImg(pdf, doc.sigs[P].src).then(function (im) { sigs[P] = im; }) : null; })); })
+      .then(function () {
+        var clean = function (s) { return [].slice.call(String(s || '')).map(function (ch) { if (ch === '\n') return ' '; try { font.encodeText(ch); return ch; } catch (e) { return ({ 'œ': 'oe', 'Œ': 'OE', '–': '-', '—': '-', '’': "'", '«': '"', '»': '"' })[ch] || ''; } }).join('').replace(/\s+/g, ' ').trim(); };
+        pdf.getPages().forEach(function (pg) {
+          var txt = function (lines, str, dx) {
+            dx = dx || 0; var s = clean(str); if (!s) return;
+            for (var i = 0; i < lines.length; i++) {
+              var x1 = lines[i][0], x2 = lines[i][1], top = lines[i][2], w = x2 - x1 - 3, last = i === lines.length - 1, size = 8.5, part = s;
+              if (font.widthOfTextAtSize(s, size) > w) {
+                if (last) { while (size > 5 && font.widthOfTextAtSize(s, size) > w) size -= 0.25; while (font.widthOfTextAtSize(part, size) > w) part = part.slice(0, -1); }
+                else { var words = s.split(' '); part = ''; for (var k = 0; k < words.length; k++) { var t = part ? part + ' ' + words[k] : words[k]; if (font.widthOfTextAtSize(t, size) > w) break; part = t; } if (!part) { part = s; while (font.widthOfTextAtSize(part, size) > w) part = part.slice(0, -1); } }
+              }
+              pg.drawText(part, { x: x1 + dx + 2, y: H - top + 2, size: size, font: font, color: INK });
+              s = s.slice(part.length).trim(); if (!s) break;
+            }
+          };
+          var box = function (grp, val, dx) {
+            dx = dx || 0; [].concat(val || []).forEach(function (v) { var b = OFF_BX[grp] && OFF_BX[grp][v]; if (!b) return; var x = b[0] + dx, y = H - b[1] - 6.8;
+              pg.drawLine({ start: { x: x + 1.2, y: y + 1.2 }, end: { x: x + 5.6, y: y + 5.6 }, thickness: 1.2, color: INK }); pg.drawLine({ start: { x: x + 1.2, y: y + 5.6 }, end: { x: x + 5.6, y: y + 1.2 }, thickness: 1.2, color: INK }); });
+          };
+          txt(OFF_L.adresse, D.adresse); txt(OFF_L.syndic, D.syndic); txt(OFF_L.syndictel, D.syndictel);
+          if (D.date) { var dp = D.date.split('-'); [[93.2, 105.7, dp[2]], [105.7, 118.2, dp[1]], [118.2, 143.3, dp[0]]].forEach(function (z) { var w = font.widthOfTextAtSize(z[2], 7.5); pg.drawText(z[2], { x: (z[0] + z[1]) / 2 - w / 2, y: H - 115.6, size: 7.5, font: font, color: INK }); }); }
+          box('type', D.type); box('neuf', D.neuf);
+          [['A', 0, 0], ['B', 270.5, 270.6]].forEach(function (z) {
+            var q = D[z[0]], dxL = z[1], dxB = z[2];
+            txt(OFF_L.nom, q.nom, dxL); txt(OFF_L.adr, q.adresse, dxL); txt(OFF_L.bat, q.bat, dxL); txt(OFF_L.etage, q.etage, dxL); txt(OFF_L.mail, q.mail, dxL); txt(OFF_L.tel, q.tel, dxL);
+            txt(OFF_L.assureur, q.assureur, dxL); txt(OFF_L.contrat, q.contrat, dxL); txt(OFF_L.sinistre, q.sinistre, dxL); txt(OFF_L.agent, q.agent, dxL); txt(OFF_L.agenttel, q.agenttel, dxL); txt(OFF_L.agentadr, q.agentadr, dxL);
+            box('hab', q.hab, dxB); box('resil', q.resil, dxB); box('meuble', q.meuble, dxB); box('qual', q.qual, dxB); box('dom', q.dom, dxB);
+            if (q.qual === 'loc') txt(OFF_L.proprio, q.proprio, dxL);
+            if (q.qual === 'prop') box('occ', q.occ, dxB);
+            if (q.dom === 'oui') txt(OFF_L.domdesc, q.domdesc, dxL);
+          });
+          box('rech', D.rech); if (D.rech === 'oui') txt(OFF_L.rechqui, D.rechqui);
+          box('ident', D.ident); box('repar', D.repar); box('orig', D.orig); if (D.orig === 'ailleurs') txt(OFF_L.origprec, D.origprec);
+          box('nat', D.nat);
+          if (D.nat.indexOf('canal') >= 0) { box('canal1', D.canal1); box('canal2', D.canal2); box('canal3', D.canal3); }
+          if (D.nat.indexOf('infil') >= 0) box('infil', D.infil);
+          if (D.nat.indexOf('autre') >= 0) txt(OFF_L.autretxt, D.autretxt);
+          box('entr', D.entr); if (D.entr === 'oui') { txt(OFF_L.entrpq, D.entrpq); txt(OFF_L.entrnom, D.entrnom); }
+          txt(OFF_L.faita, D.faita);
+          if (D.le) { pg.drawRectangle({ x: 53, y: H - 814.5, width: 66, height: 13, color: rgb(1, 1, 1) }); pg.drawText(clean(fr(D.le)), { x: 56, y: H - 810.5, size: 8.5, font: font, color: INK }); }
+          [['A', 272], ['B', 418]].forEach(function (z) { var im = sigs[z[0]]; if (!im) return; var bw = 128, bh = 28, sc = Math.min(bw / im.width, bh / im.height), w = im.width * sc, h = im.height * sc;
+            pg.drawImage(im, { x: z[1] + (bw - w) / 2, y: H - 819 + (bh - h) / 2, width: w, height: h }); });
+        });
+        /* Annexe photos : 2 par page */
+        var phs = doc.photos || [], W = 595.28, M = 40, BW = W - 2 * M, BH = 340, chain = Promise.resolve();
+        phs.forEach(function (ph, i) {
+          chain = chain.then(function () { return offImg(pdf, ph.src); }).then(function (im) {
+            if (i % 2 === 0) { OFF.page = pdf.addPage([W, H]); OFF.page.drawText(clean('Annexe photos - constat dégât des eaux du ' + (fr(D.date) || '...')), { x: M, y: H - M - 10, size: 12, font: bold, color: INK }); OFF.page.drawText(clean(D.adresse), { x: M, y: H - M - 26, size: 9, font: font }); }
+            if (!im) return; var top = H - M - 44 - (i % 2) * (BH + 30), sc = Math.min(BW / im.width, (BH - 16) / im.height), w = im.width * sc, h = im.height * sc;
+            OFF.page.drawImage(im, { x: M + (BW - w) / 2, y: top - h, width: w, height: h });
+            if (ph.legende) OFF.page.drawText(clean(ph.legende).slice(0, 110), { x: M, y: top - h - 12, size: 8.5, font: font });
+          });
+        });
+        return chain;
+      })
+      .then(function () { pdf.setTitle('Constat amiable dégât des eaux'); pdf.setAuthor(''); pdf.setCreator('Constat dégâts des eaux - Vitfix'); pdf.setProducer('Constat dégâts des eaux - Vitfix'); return pdf.save(); })
+      .then(function (bytes) { return new Blob([bytes], { type: 'application/pdf' }); });
+  }).catch(function (e) { try { console.warn('[constat] formulaire officiel indisponible, PDF de secours', e); } catch (x) {} return pdfConstat(doc); });
+}
+function buildPdf(kind, doc) { doc = doc || ST[kind]; return kind === 'constat' || kind === 'recv' ? pdfConstatOfficiel(doc) : Promise.resolve(pdfLetter(kind, doc)); }
 function pdfName(kind, doc) {
   doc = doc || ST[kind]; var d = doc.d, dt = (d.s_date || d.d_date || d.k_dsin || today());
   return (kind === 'decl' ? 'Declaration_sinistre_' : kind === 'contest' ? 'Contestation_indemnisation_' : 'Constat_degat_des_eaux_') + dt + '.pdf';
@@ -1249,6 +1370,7 @@ function finalHTML(kind) {
 ACT.sendMail = function () { var to = ($('#mailto') || {}).value || ''; var mp = mailParts(S.doc); sendWithPdf(to, mp.subject, mp.body, buildPdf(S.doc), pdfName(S.doc), function () { if (S.doc === 'constat') { ST.constat.d.sent = Date.now(); save('constat', true); if (API.logged()) syncDossier(true); } }); };
 ACT.savePdf = function () { downloadBlob(buildPdf(S.doc), pdfName(S.doc)); toast('PDF enregistré (dossier Téléchargements)'); };
 function sendWithPdf(to, subject, body, blob, name, done) {
+  if (blob && typeof blob.then === 'function') { toast('Préparation du PDF…'); blob.then(function (b) { sendWithPdf(to, subject, body, b, name, done); }, function (e) { toast(errMsg(e)); }); return; }
   var file = null; try { file = new File([blob], name, { type: 'application/pdf' }); } catch (e) {}
   if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
     if (to) copyText(to, true);
@@ -1261,7 +1383,7 @@ function sendWithPdf(to, subject, body, blob, name, done) {
   toast('PDF enregistré : ajoutez-le en pièce jointe');
   if (done) done();
 }
-function downloadBlob(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+function downloadBlob(blob, name) { if (blob && typeof blob.then === 'function') { blob.then(function (b) { downloadBlob(b, name); }, function (e) { toast(errMsg(e)); }); return; } var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
 function copyText(t, quiet) {
   var ok = function () { if (!quiet) toast('Copié'); };
   if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(ok, function () { fb(); }); } else fb();
