@@ -182,6 +182,7 @@ setTimeout(function(){if(tcf||ls(KG))return;var c=get();if(c===true)load();else 
   <p id="sub">Entrée ou sortie, pièce par pièce, signé par tous</p>
   <div class="prog" id="progw" hidden><i id="bar"></i></div>
 </header>
+<div id="vfplay" hidden style="max-width:640px;margin:10px auto 0;padding:0 14px"><a href="https://play.google.com/store/apps/details?id=fr.vitfix.etatdeslieux" rel="noopener" style="display:flex;align-items:center;gap:10px;background:#0d0d0d;color:#fff;text-decoration:none;border-radius:12px;padding:10px 14px;font-weight:600;font-size:15px"><span style="background:#ffd600;color:#0d0d0d;border-radius:8px;padding:4px 8px;font-weight:800">▶</span><span>Installer l'appli sur Google Play<br><small style="font-weight:400;color:#ddd">Plus pratique sur place, même sans réseau</small></span></a></div><script>if(/Android/i.test(navigator.userAgent))document.getElementById("vfplay").hidden=false;</script>
 <main>
   <div class="steps" id="dots"></div>
   <div id="view"></div>
@@ -191,8 +192,9 @@ setTimeout(function(){if(tcf||ls(KG))return;var c=get();if(c===true)load();else 
   <button class="btn pri" id="next" type="button">Suivant</button>
 </div></nav>
 
-<script>window.ATTEST_ONLY="edl";window.ATTEST_ONLY_EXTRA=["depot"];window.ATTEST_ADS_PROD="ca-app-pub-5405085918436600/4735873117";</script>
+<script>window.ATTEST_ONLY="edl";window.ATTEST_ONLY_EXTRA=["depot"];window.ATTEST_ADS_PROD="ca-app-pub-5405085918436600/4735873117";window.ATTEST_PAYS=true;</script>
 <script src="pdf-lib.min.js"></script>
+<script src="edl-pays.js"></script>
 <script src="app.js"></script>
 <!--gal--><p style="text-align:center;font-size:13px;margin:24px 12px 110px"><a href="#" onclick="try{if(window.vfCookies)vfCookies();else googlefc.callbackQueue.push(googlefc.showRevocationMessage)}catch(e){location.href='../../publicite-et-cookies/'};return false">Gérer mes choix de cookies</a></p><!--/gal-->
 </body>
