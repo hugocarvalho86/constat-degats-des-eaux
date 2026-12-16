@@ -198,7 +198,7 @@ function show(){if(document.getElementById('vf-ck'))return;if(!document.body){do
  var tool=location.pathname.indexOf('/app/')>=0,b=document.createElement('div');b.id='vf-ck';b.setAttribute('role','region');b.setAttribute('aria-label','Mesure d’audience');b.setAttribute('aria-live','polite');
  b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc('+(tool?'88px':'12px')+' + env(safe-area-inset-bottom));z-index:2147483000;max-width:560px;margin:0 auto;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:14px 16px;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
  var bs='flex:1;min-height:44px;padding:10px 12px;border-radius:8px;border:2px solid #0d0d0d;background:#fff;color:#0d0d0d;font:600 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer';
- b.innerHTML='<p style="margin:0 0 10px"><b>Mesure d’audience</b> : acceptez-vous que Vitfix compte les visites de vitfix.fr avec Google Analytics (pages vues, provenance, type d’appareil, ville ou pays approximatif) ? Ce que vous saisissez dans les outils n’est jamais envoyé. <a href="/publicite-et-cookies/" style="color:#0d0d0d">En savoir plus</a></p><div style="display:flex;gap:10px"><button type="button" data-c="0" style="'+bs+'">Refuser</button><button type="button" data-c="1" style="'+bs+'">Accepter</button></div>';
+ b.innerHTML='<p style="margin:0 0 10px"><b>Mesure d’audience</b> : acceptez-vous que Vitfix compte les visites de vitfix.fr avec Google Analytics (pages vues, actions comme un PDF créé ou un devis demandé, provenance, type d’appareil, ville ou pays approximatif) ? Ce que vous saisissez dans les outils n’est jamais envoyé. <a href="/publicite-et-cookies/" style="color:#0d0d0d">En savoir plus</a></p><div style="display:flex;gap:10px"><button type="button" data-c="0" style="'+bs+'">Refuser</button><button type="button" data-c="1" style="'+bs+'">Accepter</button></div>';
  b.addEventListener('click',function(e){var c=e.target&&e.target.getAttribute&&e.target.getAttribute('data-c');if(c===null||c===undefined)return;
   put(c==='1');hide();if(c==='1')load();else{on=false;stop()}});
  document.body.insertBefore(b,document.body.firstChild)}
@@ -1104,26 +1104,29 @@ function bindRecap(){
   }
   const url=webDownload(bytes);say('Si le téléchargement ne démarre pas, <a href="'+url+'" target="_blank" rel="noopener">ouvrez le PDF ici</a>.');
  });
- $('#mail').onclick=e=>busy(e.currentTarget,async bytes=>{say(await sendMail(bytes,M().mail(),mode==='decl'?'Envoyer la déclaration':mode==='contest'?'Envoyer la contestation':'Envoyer le constat'));Acc.sent()});
+ $('#mail').onclick=e=>busy(e.currentTarget,async bytes=>{say(await sendMail(bytes,M().mail(),mode==='decl'?'Envoyer la déclaration':mode==='contest'?'Envoyer la contestation':'Envoyer le constat'));Stats.ev('document_mail',{document:mode});Acc.sent()});
  const ld=$('#lrar-dl');if(ld)ld.onclick=()=>$('#dl').click();
  const lc=$('#lrar-copy');if(lc)lc.onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(lrarAddr());ok=true}catch(e){try{const r=document.createRange();r.selectNodeContents($('#lrar-addr'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);ok=document.execCommand('copy')}catch(x){}}lc.textContent=ok?'✓ Adresse copiée':'Sélectionnez l’adresse et copiez-la';setTimeout(()=>lc.textContent='Copier l’adresse de l’assureur',2500)};
- document.querySelectorAll('[data-devis]').forEach(b=>b.onclick=e=>busy(e.currentTarget,async bytes=>say(await sendMail(bytes,devisParts(b.dataset.devis),'Demander un devis'))));
+ document.querySelectorAll('[data-devis]').forEach(b=>b.onclick=e=>busy(e.currentTarget,async bytes=>{say(await sendMail(bytes,devisParts(b.dataset.devis),'Demander un devis'));Stats.ev('demande_devis',{document:mode})}));
 }
 function clean1(s){return String(s||'').replace(/\s+/g,' ').trim()}
 
 /* Mesure d'audience : Firebase Analytics, appli Android seulement, et seulement si l'utilisateur l'accepte (choix gardé dans cdde_stats).
-   Aucune donnée saisie n'est envoyée : seulement l'onglet ouvert et la création d'un PDF. Refuser est aussi simple qu'accepter. */
+   Aucune donnée saisie n'est envoyée : seulement l'écran ouvert et le fait qu'une action a eu lieu (document_pdf, document_mail, demande_devis,
+   lien_partage, partie_remplie, compte_cree, rappel_agenda). Refuser est aussi simple qu'accepter.
+   Version web : les mêmes actions passent par Google Analytics, seulement si gtag.js a été chargé, donc après accord dans le message du site. */
 const Stats=(()=>{
  const F=NATIVE&&CAP.Plugins&&CAP.Plugins.FirebaseAnalytics,K='cdde_stats';let on=false;
- const get=()=>{try{return localStorage.getItem(K)}catch(e){return null}};
+ /* « oui2 » : accord donné avec la liste complète des actions comptées ; un ancien « oui » est redemandé une fois, un refus est gardé */
+ const get=()=>{try{const v=localStorage.getItem(K);return v==='oui2'?'oui':v==='non'?'non':null}catch(e){return null}};
  async function apply(){on=!!F&&get()==='oui';if(!F)return;try{await F.setConsent({type:'ANALYTICS_STORAGE',status:on?'GRANTED':'DENIED'});await F.setEnabled({enabled:on})}catch(e){}}
  function ask(){
   if(!F||document.getElementById('statsbox'))return;
   const b=document.createElement('div');b.id='statsbox';b.setAttribute('role','dialog');b.setAttribute('aria-label','Mesure d’audience');
   b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card,#fff);border-top:1px solid var(--line,#d8e0e8);box-shadow:0 -6px 24px rgba(0,0,0,.15);padding:16px 16px calc(16px + env(safe-area-inset-bottom));font-size:14px';
-  b.innerHTML='<p style="margin:0 0 6px"><b>Nous aider à améliorer l’appli ?</b></p><p style="margin:0 0 12px">Avec votre accord, l’appli mesure sa fréquentation (écrans ouverts, PDF créés) avec Google Analytics pour Firebase. <b>Le contenu de vos constats et déclarations n’est jamais envoyé.</b> Vous pouvez changer d’avis à tout moment (lien « Mesure d’audience » en bas de l’écran).</p><div style="display:flex;gap:10px"><button type="button" class="btn" id="stno">Refuser</button><button type="button" class="btn" id="styes">Accepter</button></div>';
+  b.innerHTML='<p style="margin:0 0 6px"><b>Nous aider à améliorer l’appli ?</b></p><p style="margin:0 0 12px">Avec votre accord, l’appli mesure sa fréquentation (écrans ouverts) et compte certaines actions (PDF créés, mails préparés, devis demandés, liens, comptes et rappels créés, partie remplie) avec Google Analytics pour Firebase. <b>Le contenu de vos constats et déclarations n’est jamais envoyé.</b> Vous pouvez changer d’avis à tout moment (lien « Mesure d’audience » en bas de l’écran).</p><div style="display:flex;gap:10px"><button type="button" class="btn" id="stno">Refuser</button><button type="button" class="btn" id="styes">Accepter</button></div>';
   document.body.appendChild(b);
-  const set=v=>{try{localStorage.setItem(K,v)}catch(e){}b.remove();apply();link()};
+  const set=v=>{try{localStorage.setItem(K,v==='oui'?'oui2':v)}catch(e){}b.remove();apply();link()};
   b.querySelector('#stno').onclick=()=>set('non');b.querySelector('#styes').onclick=()=>set('oui');
  }
  function link(){
@@ -1133,7 +1136,8 @@ const Stats=(()=>{
   l.querySelector('#statschg').onclick=e=>{e.preventDefault();ask()};
  }
  function init(){if(!F)return;apply();link();if(get()===null)setTimeout(ask,1200)}
- const ev=(name,params)=>{if(on&&F)F.logEvent({name,params:params||{}}).catch(()=>{})};
+ const webOk=()=>!NATIVE&&typeof window.gtag==='function'&&!!document.querySelector('script[src*="googletagmanager.com/gtag/js"]');
+ const ev=(name,params)=>{try{if(on&&F)F.logEvent({name,params:params||{}}).catch(()=>{});else if(webOk())window.gtag('event',name,params||{})}catch(e){}};
  const screen=n=>{if(on&&F)F.setCurrentScreen({screenName:n}).catch(()=>{})};
  return {init,ev,screen};
 })();
@@ -1695,7 +1699,7 @@ const Acc=(()=>{
   if(f==='email'){em=$('#acc-mail').value.trim();const cb=$('#acc-imp');wantImp=cb?cb.checked:false;
    try{await busy(b,'Envoi…',async()=>{em=(await Cloud.requestCode(em)).email});codeScr()}catch(e){say(emsg(e),1)}}
   if(f==='code'){const v=paintCode();if(v.length<6){say('Tapez les 6 chiffres du code.',1);return}
-   try{await busy(b,'Vérification…',async()=>{user=(await Cloud.verifyCode(em,v)).user;list=null;
+   try{await busy(b,'Vérification…',async()=>{const vr=await Cloud.verifyCode(em,v);user=vr.user;list=null;if(vr.isNew)Stats.ev('compte_cree');
      if(wantImp)await Cloud.importLocal();await push('constat')});
     await runAfter()}
    catch(e){say(emsg(e),1);const i=$('#acc-code');if(i){i.value='';paintCode();i.focus({preventScroll:true})}}}
@@ -1913,6 +1917,7 @@ const Acc=(()=>{
   try{const data={};for(const k in d)if(k.startsWith(P+'_'))data[k]=d[k];
    await sphP.catch(()=>{});
    const r=await Cloud.submitPartB(d._token,data,{sig:d['sig'+P],sigt:d['sigt'+P]});
+   Stats.ev('partie_remplie',{role:info&&info.role==='syndic'?'syndic':'voisin'});
    if(mode==='part'){d._done=1;d._final=r.constat;save()}doneScr(r.constat,P)}
   catch(e){if(['expire','annule','utilise','introuvable'].includes(e.code))errScr(e);else er('Envoi impossible : '+emsg(e))}
   finally{nb.disabled=false;nb.textContent=M().newLabel}
@@ -1931,7 +1936,7 @@ const Acc=(()=>{
   cur=0;document.title=M().title;render();window.scrollTo({top:0})}
  async function finDoc(b,mail){
   try{say(await busy(b,'Génération…',async()=>{const ph=await sharedPhotos();return withDoc('constat',fin,ph,async()=>{const bytes=await buildPDF();
-    if(mail)return sendMail(bytes,M().mail(),'Envoyer le constat');
+    if(mail){const t=await sendMail(bytes,M().mail(),'Envoyer le constat');Stats.ev('document_mail',{document:'constat'});return t}
     if(NATIVE){try{await nativeSave(bytes);return M().saved(fname())}catch(x){await nativeSend(bytes,{...M().mail(),to:''},'Enregistrer le PDF');return'Choisissez où enregistrer le PDF (Fichiers, Drive…).'}}
     const url=webDownload(bytes);return `PDF téléchargé : ${esc(fname())}. <a href="${url}" target="_blank" rel="noopener">Ouvrir le PDF</a>`})}))}
   catch(e){say(cancelled(e)?'Annulé.':'Impossible de terminer : '+emsg(e),!cancelled(e))}
