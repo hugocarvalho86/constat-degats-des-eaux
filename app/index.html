@@ -3,26 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d0d0d">
+<meta name="theme-color" content="#0b5fa5">
 <title>Constat dégât des eaux en ligne : remplir et signer | Vitfix</title>
 <link href="fonts/fonts.css" rel="stylesheet">
 <style>
 /* VOICE: calme, net, rassurant — un formulaire officiel qu'on remplit sans stress
    IDEA: le constat papier IRSI, recto bleu ciel / rose des parties A et B
    PICTURE: le questionnaire lui-même, une question à la fois, barre de progression en goutte
-   COLOUR and TYPE: palette vitfix.io — jaune #ffd600, noir #0d0d0d, crème #fffbe6 ; rose A / bleu B ; Archivo + Inter
+   COLOUR and TYPE: bleu #0b5fa5 (comme les captures Google Play), fond clair forcé, texte #122033 ; rose A / bleu B ; Archivo + Inter
    LAYOUT: une colonne de 640px, barre d'actions collée en bas pour le pouce */
-:root{color-scheme:light dark;--bg:light-dark(#f7f7f5,#0d0d0d);--card:light-dark(#fff,#1a1a1a);--ink:light-dark(#0d0d0d,#f2f2ee);--mute:light-dark(#555,#a8a8a2);--line:light-dark(#e8e8e4,#33332e);--blue:#ffd600;--on:#0d0d0d;--blue2:light-dark(#fffbe6,#2b2710);--ybord:light-dark(#ffe566,#5c5214);--a:light-dark(#fdecea,#3a1f24);--aink:#c0392b;--b:light-dark(#e3f2fd,#13324b);--bink:#1565c0}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:light-dark(#f3f6f9,#0d0d0d);--card:light-dark(#fff,#1a1a1a);--ink:light-dark(#122033,#f2f2ee);--mute:light-dark(#526173,#a8a8a2);--line:light-dark(#d9e2ec,#33332e);--blue:#0b5fa5;--on:#fff;--blue2:light-dark(#e8f1fa,#13324b);--ybord:light-dark(#b8d2ea,#1f4a6e);--a:light-dark(#fdecea,#3a1f24);--aink:#c0392b;--b:light-dark(#e3f2fd,#13324b);--bink:#1565c0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-header{background:#0d0d0d;color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 22px max(5vw,16px,env(safe-area-inset-left));position:relative;overflow:hidden}
+header{background:#0b5fa5;color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 22px max(5vw,16px,env(safe-area-inset-left));position:relative;overflow:hidden}
 header h1{font:800 clamp(22px,5vw,30px)/1.05 Archivo,sans-serif;margin:0 0 4px;text-wrap:balance}
 header p{margin:0;opacity:.85;font-size:14px}
-header{padding-right:max(76px,5vw);border-bottom:4px solid var(--blue)}
+header{padding-right:max(76px,5vw);border-bottom:0}
 header svg{position:absolute;right:18px;top:calc(18px + env(safe-area-inset-top));width:42px}
 .prog{height:6px;background:rgba(255,255,255,.2);border-radius:6px;margin-top:14px;overflow:hidden}
-.prog i{display:block;height:100%;background:var(--blue);border-radius:6px;transition:width .3s}
+.prog i{display:block;height:100%;background:#fff;border-radius:6px;transition:width .3s}
 main{max-width:640px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 18px}
 .step.A{border-top:6px solid var(--aink)}.step.B{border-top:6px solid var(--bink)}
@@ -127,7 +127,7 @@ textarea.big{min-height:170px}
 .card.recapA{border-top:6px solid var(--aink)}.card.recapB{border-top:6px solid var(--bink)}
 .card .btn,#cloud .btn{width:100%;padding:0 14px}
 a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center}
-#cloud a,.card a{color:inherit}
+#cloud a,.card a{color:inherit}#cloud a.btn.pri,.card a.btn.pri{color:var(--on)}
 .stack{display:grid;gap:10px}
 .duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .accrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px}
@@ -209,7 +209,7 @@ setTimeout(function(){if(tcf||ls(KG))return;var c=get();if(c===true)load();else 
 </head>
 <body>
 <header>
-  <svg viewBox="0 0 100 120" aria-hidden="true"><path d="M50 4C50 4 12 52 12 78a38 38 0 0076 0C88 52 50 4 50 4z" fill="#ffd600"/></svg>
+  <svg viewBox="0 0 100 120" aria-hidden="true"><path d="M50 4C50 4 12 52 12 78a38 38 0 0076 0C88 52 50 4 50 4z" fill="#fff" fill-opacity=".9"/></svg>
   <h1 id="ttl">Constat dégâts des eaux</h1>
   <p id="sub">Formulaire IRSI — 3 exemplaires (A, B, syndic) remplis automatiquement</p>
   <div class="prog"><i id="bar"></i></div>
@@ -583,7 +583,18 @@ function fieldHTML(f){
 }
 
 /* Première étape après la partie B (pour la sauter quand le syndic n'est pas encore joint) */
-const skipB=()=>{let i=-1;STEPS.forEach((x,k)=>{if(x.p==='B')i=k});return i+1};
+const skipP=P=>{let i=-1;STEPS.forEach((x,k)=>{if(x.p===P)i=k});return i+1};
+/* Partie remplie par l'autre personne (voisin ou syndic) : A si la fuite vient de chez soi, sinon B */
+const otherP=()=>d._route==='moi'?'A':'B';
+/* Première étape de l'autre partie : envoyer le lien, ou passer à la suite, quand la personne n'est pas là */
+function otherHTML(P){
+ if(d['sig'+P])return '';
+ const n=skipP(P),sh=Acc.shareInfo(),go=(lab,pri)=>`<button type="button" class="btn${pri?' pri':''}" data-go="${n}" style="width:100%">${lab}</button>`;
+ const dj=t=>new Date(t).toLocaleDateString('fr-FR');
+ if(sh)return `<div class="note shared" role="status" style="margin:0 0 14px"><p style="margin:0 0 6px"><b>✓ Lien déjà créé pour ${sh.role==='syndic'?'le syndic':'le voisin'} le ${dj(sh.createdAt)}.</b></p><p style="margin:0 0 10px">Dès que la partie ${P} sera remplie et signée, elle apparaîtra ici. Lien valable jusqu’au ${dj(sh.expiresAt)}.</p><div class="stack">${go(`Continuer à l’étape ${n+1}`,1)}<button type="button" class="btn" data-acc="rshare" style="width:100%">Voir ou renvoyer le lien</button></div></div>`;
+ const R=d._route,who=R==='syndic'?[['syndic','au syndic']]:R==='voisin'||R==='moi'?[['voisin','au voisin']]:[['voisin','au voisin'],['syndic','au syndic']];
+ const t=R==='syndic'?'Le syndic n’est pas avec vous ?':R==='voisin'||R==='moi'?'Votre voisin n’est pas avec vous ?':'Le voisin ou le syndic n’est pas avec vous ?';
+ return `<div class="note" style="margin:0 0 14px"><p style="margin:0 0 6px"><b>${t}</b></p><p style="margin:0 0 10px">Envoyez-lui le constat par un lien : il remplira la partie ${P} et signera depuis son téléphone. Vous continuez le reste sans attendre.</p><div class="stack">${who.map(([r,l])=>`<button type="button" class="btn pri" data-acc="rshare" data-role="${r}" style="width:100%">Envoyer le lien ${l}</button>`).join('')}${go(`Passer à l’étape ${n+1} sans envoyer`)}</div><p style="margin:10px 0 0;font-size:14px">Vous pourrez aussi envoyer le lien à la fin du constat. Si vous êtes ensemble, remplissez les cases ci-dessous.</p></div>`}
 /* Choix d'une question : liste fixe, ou fonction des réponses (ex. légende de l'origine selon le parcours) */
 const opts=f=>typeof f.o==='function'?f.o(d):f.o;
 function render(){
@@ -595,7 +606,7 @@ function render(){
  if(view==='form'){const fin=mode==='constat'&&s.recap&&(d.sigA||d.sigB);$('#ttl').textContent=fin?'Constat terminé':M().title;$('#sub').textContent=fin?(d.sigA&&d.sigB?'Signé par les deux parties':'Signé par vous — en attente de l’autre partie'):M().sub}
  $('#acccards').innerHTML=Acc.cards();document.querySelector('#form .tohome').textContent=mode==='part'?'‹ Retour':'‹ Accueil';
  let h=`<p class="kicker">Étape ${cur+1} sur ${STEPS.length}</p><h2>${s.p?`<span class="tag ${s.p}">${s.p}</span>`:''}${esc(s.t.replace(/^Partie [AB] — /,s.p?'':'$&'))}</h2>`;
- if(s.p&&cur===STEPS.findIndex(x=>x.p===s.p)){const R=mode==='constat'&&ROUTES[d._route];h+=`<p class="kicker" style="margin:-8px 0 14px">${mode==='part'?`Votre partie (partie ${s.p}). L’autre partie du constat est déjà remplie.`:R&&R.A?`Partie ${s.p} : ${R[s.p].toLowerCase()}.${s.p==='B'&&R.Bnote?' '+R.Bnote.replace('{n}',skipB()+1):''}`:s.p==='A'?'Partie A : la personne qui a subi les dégâts.':'Partie B : la personne chez qui se trouve la fuite (voisin, syndic…). Laissez vide si elle n’existe pas.'}</p>`;if(s.p==='B'&&R&&(R.Bnote||d._route==='voisin')){const sh=Acc.shareInfo(),vz=d._route==='voisin';h+=sh?`<div class="note shared" role="status" style="margin:0 0 14px"><p style="margin:0 0 6px"><b>✓ Lien déjà envoyé ${sh.role==='syndic'?'au syndic':'au voisin'} le ${new Date(sh.createdAt).toLocaleDateString('fr-FR')}.</b></p><p style="margin:0 0 10px">En attente de sa réponse : dès qu’il aura rempli et signé la partie B, elle apparaîtra ici. Lien valable jusqu’au ${new Date(sh.expiresAt).toLocaleDateString('fr-FR')}.</p><button type="button" class="btn" data-acc="rshare" style="width:100%">Voir ou renvoyer le lien</button></div>`:`<div class="note" style="margin:0 0 14px"><p style="margin:0 0 10px">${vz?'<b>Votre voisin n’est pas avec vous ?</b> Partagez-lui le lien : il remplira la partie B et signera depuis son téléphone. S’il est à côté de vous, remplissez simplement les cases ci-dessous ensemble.':'<b>Le syndic peut remplir sa partie lui-même.</b> Partagez-lui le lien : il remplira la partie B et signera directement sur l’application.'}</p><button type="button" class="btn pri" data-acc="rshare" style="width:100%">${vz?'Partager le constat avec mon voisin pour qu’il le remplisse':'Partager le constat avec mon syndic pour qu’il le remplisse'}</button></div>`;h+=`<button type="button" class="quick" data-go="${skipB()}">Passer à l’étape ${skipB()+1} : ${esc(STEPS[skipB()].t)}</button>`}}
+ if(s.p&&cur===STEPS.findIndex(x=>x.p===s.p)){const R=mode==='constat'&&ROUTES[d._route];h+=`<p class="kicker" style="margin:-8px 0 14px">${mode==='part'?`Votre partie (partie ${s.p}). L’autre partie du constat est déjà remplie.`:R&&R.A?`Partie ${s.p} : ${R[s.p].toLowerCase()}.`:s.p==='A'?'Partie A : la personne qui a subi les dégâts.':'Partie B : la personne chez qui se trouve la fuite (voisin, syndic…). Laissez vide si elle n’existe pas.'}</p>`;if(mode==='constat'&&s.p===otherP())h+=otherHTML(s.p)}
  if(s.quick){let m=null;try{m=JSON.parse(localStorage.getItem('constatDDE_syndic')||'null')}catch(e){}h+=m?`<button type="button" class="quick" id="syn-use">Reprendre : ${esc(m.syndic.split('\n')[0])}</button> <button type="button" class="link" id="syn-save">Mémoriser ce syndic</button>`:`<button type="button" class="link" id="syn-save">Mémoriser ce syndic pour les prochains constats</button>`}
  if(s.delai)h+=prefillHTML();
  if(s.assfrom){if(!clean1(d.assureur))assFromMe();h+=assFromHTML()+assDiag()}
@@ -1131,8 +1142,8 @@ const ROUTES={
  voisin:{k:'L’eau vient de chez un voisin',t:'Remplissez le constat avec votre voisin',A:'Vous, qui avez subi les dégâts',B:'Le voisin chez qui se trouve la fuite',
   todo:['Prévenez votre voisin (sonnez, ou laissez-lui un mot) pour qu’il arrête la fuite.','Remplissez le constat ensemble, sur ce téléphone. Chacun signe avec le doigt.','Chacun envoie le constat à son propre assureur, sous 5 jours ouvrés.'],
   prep:'nom, adresse, assureur et numéro de contrat de chacun (sur l’attestation d’assurance habitation).',
-  extra:'Votre voisin est absent ou refuse ? Remplissez quand même votre partie et envoyez le constat à votre assureur en expliquant la situation.',pre:{orig:'B'}},
- syndic:{k:'L’eau vient des parties communes',t:'Remplissez le constat avec le syndic',A:'Vous, qui avez subi les dégâts',B:'Le syndic, pour le syndicat des copropriétaires',Bnote:'Vous n’êtes pas encore en contact avec votre syndic ? Passez directement à l’étape {n} et envoyez quand même le constat : le syndic remplira la partie B.',
+  extra:'Votre voisin n’est pas là ? Pendant le constat, envoyez-lui un lien : il remplira sa partie sur son téléphone. S’il refuse, envoyez quand même le constat à votre assureur en expliquant la situation.',pre:{orig:'B'}},
+ syndic:{k:'L’eau vient des parties communes',t:'Remplissez le constat avec le syndic',A:'Vous, qui avez subi les dégâts',B:'Le syndic, pour le syndicat des copropriétaires',
   todo:['Prévenez le syndic tout de suite (téléphone puis mail) : c’est lui qui fait réparer les parties communes.','Remplissez seulement votre partie (partie A) et signez. Partagez ensuite le lien avec le syndic : il pourra remplir directement la partie B sur l’application. Pas besoin qu’il se déplace.','Le syndic remplit la partie B pour la copropriété, signe, et vous renvoie le constat. Il déclare aussi le sinistre à l’assureur de l’immeuble, qui organise la recherche de fuite.','Envoyez le constat signé par vous deux à votre assureur. À la fin du constat, nous vous aidons à rédiger le courrier pour lui déclarer le sinistre.'],
   prep:'vos coordonnées et votre assureur, le nom, l’adresse et le mail du syndic (sur l’appel de charges ou l’affichage du hall).',
   extra:'N’attendez pas le retour du syndic pour prévenir votre assureur : déclarez le sinistre dans les 5 jours ouvrés, puis envoyez-lui le constat complet dès que vous l’avez. Gardez une copie de vos mails.',pre:{type:'copro',orig:'B',B_qual:'syndic'}},
@@ -1360,11 +1371,13 @@ const CloudLive=(()=>{
  const E=(code,message)=>Object.assign(new Error(message),{code});
  const MSG={introuvable:'Ce lien n’existe pas.',annule:'Ce lien a été annulé.',utilise:'Ce lien a déjà servi.',expire:'Ce lien a expiré.',
   signature:'Signez avant d’envoyer.',trop_gros:'Les données envoyées sont trop lourdes.',limite:`Le compte garde ${MAXPH} photos par dossier au maximum.`,
-  auth:'Connectez-vous pour continuer.'};
+  auth:'Connectez-vous pour continuer.',demo:'Le compte de démonstration ne peut pas être supprimé.'};
  const now=()=>new Date().toISOString();
  const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return a};
  const newId=()=>{const a=rnd(16);a[6]=a[6]&15|64;a[8]=a[8]&63|128;const h=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`};
  const norm=e=>String(e||'').trim().toLowerCase();
+ /* Compte de démonstration pour l'examen Google Play : aucun e-mail envoyé, le code à 6 chiffres est le mot de passe de ce compte (défini dans Supabase par Hugo, jamais écrit ici). */
+ const DEMO='demo@vitfix.fr';
  const uid=v=>{v=String(v||'');if(!/^[0-9a-f-]{36}$/i.test(v))throw E('introuvable','Dossier introuvable.');return v};
  const pid=v=>{v=String(v||'');if(!/^[0-9a-f-]{36}$/i.test(v))throw E('introuvable','Photo introuvable.');return v};
  /* Session */
@@ -1413,17 +1426,20 @@ const CloudLive=(()=>{
   newId,
   maxPhotos:MAXPH,
   async requestCode(email){const e=norm(email);if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e))throw E('email','Cette adresse e-mail ne semble pas correcte.');
+   if(e===DEMO)return{email:e,expiresAt:new Date(Date.now()+36e5).toISOString()};
    await json('/auth/v1/otp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,create_user:true})});
    return{email:e,expiresAt:new Date(Date.now()+36e5).toISOString()}},
   async verifyCode(email,code){const e=norm(email),c=String(code||'').replace(/\s/g,'');
    if(!/^\d{6,10}$/.test(c))throw E('code','Ce code n’est pas le bon. Vérifiez et réessayez.');
-   let j;try{j=await json('/auth/v1/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'email',email:e,token:c})})}
+   let j;try{j=e===DEMO?await json('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e,password:c})})
+    :await json('/auth/v1/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'email',email:e,token:c})})}
    catch(x){if(x.code==='reseau'||x.code==='trop')throw x;throw E('code','Ce code n’est pas le bon ou a expiré. Vérifiez ou demandez-en un nouveau.')}
    const s=fromAuth(j);keep(s);return{user:s.user,isNew:Date.now()-Date.parse(s.user.createdAt||0)<10*60e3}},
   currentUser(){return Promise.resolve(S&&S.user?{...S.user}:null)},
   async signOut(){try{if(S)await call('/auth/v1/logout',{method:'POST',headers:await auth()})}catch(e){}keep(null);return true},
   /* Efface d'abord les fichiers photos du compte, puis le compte (dossiers, photos et liens suivent par cascade) */
-  async deleteAccount(){const u=me(),rows=await rest(`photos?owner_id=eq.${u.id}&select=id,dossier_id,owner_id`);
+  async deleteAccount(){const u=me();if(norm(u.email)===DEMO)throw E('demo',MSG.demo);/* le serveur le refuse aussi (delete_my_account) */
+   const rows=await rest(`photos?owner_id=eq.${u.id}&select=id,dossier_id,owner_id`);
    for(let i=0;i<rows.length;i+=100)await call('/storage/v1/object/photos',{method:'DELETE',headers:await auth({'Content-Type':'application/json'}),body:JSON.stringify({prefixes:rows.slice(i,i+100).map(path)})});
    await rpcA('delete_my_account');keep(null);return true},
   async exportData(){const u=me(),ds=(await rest(`dossiers?owner_id=eq.${u.id}&select=*&order=created_at`))||[],
@@ -1523,6 +1539,7 @@ const Acc=(()=>{
  const both=z=>!!(z.constat&&z.constat.sigA&&z.constat.sigB);
  function etat(z){const c=z.constat||{},s=z.share;
   if(both(z))return z.sentAt?{k:'sent',t:'Envoyé à l’assureur'}:{k:'ok',t:'Signé par les deux'};
+  if(z.mine===false&&z.partBAt)return{k:'sent',t:'Signé par vous'};
   if(s&&s.status==='actif')return{k:'wait',t:'En attente '+roleDu(s.role)};
   if(z.sentAt)return{k:'sent',t:'Envoyé à l’assureur'};
   if(!z.constat)return{k:'sent',t:z.contest?'Contestation préparée':'Déclaration préparée'};
@@ -1656,6 +1673,7 @@ const Acc=(()=>{
   const what=n>1?`les ${n} documents`:{constat:'le constat',decl:'la déclaration',contest:'la contestation'}[ms[0]];
   page('email',kind==='login'?'Me connecter':'Créer mon compte','Sans mot de passe : un code par e-mail',top('Retour','back')+`<form class="step" data-accform="email" novalidate>
    <p class="kicker">Étape 1 sur 2</p><h2>Votre adresse e-mail</h2>
+   ${after&&after.t==='share'?'<div class="msg" style="margin:0 0 14px">Pour envoyer le lien, il faut un compte gratuit : la réponse de l’autre personne y arrivera. Déjà un compte ? Tapez la même adresse.</div>':''}
    <div class="f"><label for="acc-mail">E-mail</label><input id="acc-mail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" value="${esc(em)}" placeholder="dupont@exemple.fr"><small>Nous vous envoyons un code à 6 chiffres. Pas de mot de passe à retenir.</small></div>
    ${n?`<div class="opts" style="margin-bottom:14px"><label class="opt wide"><input type="checkbox" id="acc-imp"${wantImp?' checked':''}><span>Copier dans mon compte ${what} déjà sur ce téléphone</span></label></div>`:''}
    <button class="btn pri" type="submit">Recevoir mon code</button><div id="accout"></div>
@@ -1685,7 +1703,7 @@ const Acc=(()=>{
  async function runAfter(){const a=after||{t:'hist'};after=null;
   if(a.t==='form')return backToForm();
   if(a.t==='voisin')return landing();
-  if(a.t==='share'){const r=await enqueue(()=>push('constat',true));if(r)return shareScr(r.dz,'form');return backToForm()}
+  if(a.t==='share'){const r=await enqueue(()=>push('constat',true));if(r)return shareScr(r.dz,'form',a.role);return backToForm()}
   return hist()}
 
  /* ----- Mes dégâts des eaux ----- */
@@ -1778,9 +1796,9 @@ const Acc=(()=>{
  }
 
  /* ----- Lien de partage ----- */
- async function shareScr(z,from){
+ async function shareScr(z,from,want){
   DZ=z;shareFrom=from||'detail';const c=z.constat||{},act=z.share&&z.share.status==='actif';
-  const role=act?z.share.role:(c._route==='syndic'?'syndic':'voisin');
+  const role=act?z.share.role:want||(c._route==='syndic'?'syndic':'voisin');
   page('share','Faire remplir l’autre partie','Un lien unique, pour une seule personne',top('Retour','back')+`<div class="step"><p class="kicker">Qui doit remplir ?</p>
    <div class="opts" style="margin-bottom:16px" role="radiogroup" aria-label="Qui doit remplir ?">${[['voisin','Le voisin'],['syndic','Le syndic']].map(([v,l])=>`<label class="opt"><input type="radio" name="accrole" value="${v}"${v===role?' checked':''}><span>${l}</span></label>`).join('')}</div>
    <div id="accshare"><p class="small">Création du lien…</p></div><div id="accout"></div></div>`);
@@ -1801,7 +1819,7 @@ const Acc=(()=>{
    <a class="btn" href="mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent('Constat amiable dégât des eaux à compléter')}&body=${txt}">Mail</a><button class="btn" type="button" data-acc="copy">Copier</button></div>
    ${canShare()?'<button class="btn" type="button" data-acc="nshare" style="margin-top:10px">Envoyer avec une autre appli</button>':''}
    <div class="msg">Le lien ouvre seulement ce constat, jamais votre historique. Il sert à une seule personne et expire le ${frT(s.expiresAt)}. Vous pouvez l’annuler à tout moment.</div>
-   <button class="btn" type="button" data-acc="sharedone" style="margin-top:12px">Terminé</button>`;
+   <button class="btn" type="button" data-acc="sharedone" style="margin-top:12px">${shareFrom==='form'&&STEPS[cur]&&STEPS[cur].p===otherP()?`Continuer à l’étape ${skipP(otherP())+1}`:'Terminé'}</button>`;
  }
  async function copy(b){let ok=false;const url=DZ.share.url;
   try{await navigator.clipboard.writeText(url);ok=true}catch(e){try{const r=document.createRange();r.selectNodeContents($('#acclink'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);ok=document.execCommand('copy')}catch(x){}}
@@ -1870,10 +1888,10 @@ const Acc=(()=>{
   const res=[[q,clean1(r.etage)&&'étage '+clean1(r.etage)].filter(Boolean).join(', '),clean1(r.assureur)&&'assureur : '+clean1(r.assureur),clean1(r.contrat)&&'contrat n° '+clean1(r.contrat)].filter(Boolean).join(' · ');
   page('voisin','Constat dégât des eaux',i.role==='syndic'?'Un occupant de l’immeuble vous demande de remplir votre partie':'Un voisin vous demande de remplir votre partie',
    `<div class="card"><h3>${esc(nom)} vous a envoyé un constat</h3><p>Dégât des eaux${i.date?' du '+fr(i.date):''}${a?(/^\d/.test(a)?' au ':' — ')+esc(a):''}. Remplissez la partie ${P} et signez : chacun recevra le PDF final.</p>
-   <button class="btn pri" type="button" data-acc="pfill">Voir et remplir ma partie</button><p class="small">Lien valable jusqu’au ${frT(i.expiresAt)}, pour une seule personne.</p></div>
+   <div class="stack"><button class="btn pri" type="button" data-acc="pfill">Voir et remplir ma partie</button>${user?'':'<button class="btn" type="button" data-acc="vsignup">Garder ce constat dans un compte</button>'}</div><p class="small">${user?'':'Le compte est gratuit et facultatif. '}Lien valable jusqu’au ${frT(i.expiresAt)}, pour une seule personne.</p></div>
    <div class="card recap${O}"><h3><span class="tag ${O}">${O}</span>Partie de ${esc(clean1(i.declarant)||'l’autre personne')}</h3><p>${esc(res||'Informations non renseignées.')}</p><div id="accthumbs">${thumbs()}</div></div>
    <div class="card"><h3>Vos données</h3><p style="font-size:14px">Les informations que vous saisissez sont gardées par Vitfix sur un serveur en Europe, pour établir ce constat. Elles sont visibles par ${esc(clean1(i.declarant)||'la personne qui vous a envoyé le lien')} et vous seulement. <a href="${PRIVACY}" target="_blank" rel="noopener">En savoir plus</a></p>
-   ${user?`<p class="small">Vous êtes connecté : ${esc(user.email)}. Ce constat sera aussi visible dans votre compte.</p>`:'<button class="btn" type="button" data-acc="vsignup">Créer un compte (facultatif)</button>'}</div>`);
+   ${user?`<p class="small">Vous êtes connecté : ${esc(user.email)}. Ce constat sera aussi visible dans votre compte.</p>`:''}</div>`);
  }
  function errScr(e){
   const T={expire:['Ce lien a expiré','Un lien de partage est valable 30 jours. Demandez à la personne qui vous l’a envoyé d’en créer un nouveau.'],
@@ -1934,8 +1952,8 @@ const Acc=(()=>{
    case'rsignup':login('signup',{t:'form'});break;
    case'vsignup':login('signup',{t:'voisin'});break;
    case'rno':try{localStorage.setItem('constatDDE_nocompte','1')}catch(e){}drawCards();break;
-   case'rshare':if(!user){login('signup',{t:'share'});break}
-    {const r=await busy(b,'Un instant…',()=>enqueue(()=>push('constat',true)));if(r)await shareScr(r.dz,'form')}break;
+   case'rshare':if(!user){login('signup',{t:'share',role:b.dataset.role});break}
+    {const r=await busy(b,'Un instant…',()=>enqueue(()=>push('constat',true)));if(r)await shareScr(r.dz,'form',b.dataset.role)}break;
    case'back':back();break;case'home':home();break;case'hist':await hist();break;case'compte':await compte();break;
    case'new':goHome();{const c=document.querySelector('#home .choix');if(c)c.closest('.step').scrollIntoView({behavior:'smooth'})}break;
    case'open':await detail(b.dataset.id);break;
@@ -1950,7 +1968,7 @@ const Acc=(()=>{
    case'phedit':await resume(CSTEPS.findIndex(x=>x.photos));break;case'exphotos':await exPhotos(b);break;
    case'todecl':if(DZ&&DZ.constat)declFor(DZ);else openForm('decl');break;
    case'pdf':await pdf(b.dataset.m,b);break;case'send':declFor(DZ);break;
-   case'copy':await copy(b);break;case'nshare':await nshare();break;case'pdecl':pdecl();break;case'sharedone':if(shareFrom==='form'){if(DZ&&DZ.id===d._dossier)localDz=DZ;backToForm()}else await detail(DZ.id);break;
+   case'copy':await copy(b);break;case'nshare':await nshare();break;case'pdecl':pdecl();break;case'sharedone':if(shareFrom==='form'){if(DZ&&DZ.id===d._dossier)localDz=DZ;if(STEPS[cur]&&STEPS[cur].p===otherP())cur=skipP(otherP());backToForm()}else await detail(DZ.id);break;
    case'export':await exportAll(b);break;
    case'chemail':say('Bientôt disponible. En attendant, téléchargez vos données puis créez un compte avec la nouvelle adresse.');break;
    case'logout':await busy(b,'Déconnexion…',()=>Cloud.signOut());user=null;localDz=null;list=null;flash='Vous êtes déconnecté. Vos constats restent dans votre compte.';home();break;
@@ -1978,7 +1996,7 @@ const Acc=(()=>{
   if(!localDz||localDz.id!==d._dossier){
    if(!dzLoading){dzLoading=true;const id=d._dossier;
     enqueue(async()=>{const z=await Cloud.getDossier(id);if(z&&z.mine)localDz=z}).catch(()=>{}).then(()=>{dzLoading=false;
-     if(localDz&&localDz.id===d._dossier&&localDz.share&&localDz.share.status==='actif'&&view==='form'&&STEPS[cur]&&STEPS[cur].p==='B')keepScroll()})}
+     if(localDz&&localDz.id===d._dossier&&localDz.share&&localDz.share.status==='actif'&&view==='form'&&STEPS[cur]&&STEPS[cur].p===otherP())keepScroll()})}
    return null}
   const s=localDz.share;return s&&s.status==='actif'?s:null}
  return {init,homeCard,cards,onRecap,sent,flush,photoGone,openLink,landing,psend,back,shareInfo,get user(){return user}};
