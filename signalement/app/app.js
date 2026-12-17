@@ -2051,7 +2051,8 @@ document.addEventListener('change',async e=>{
 /* ================= Mesure d'audience : Firebase Analytics, appli Android seulement, et seulement après consentement =================
    Le formulaire Google (UMP) enregistre le choix au format IAB TCF ; le module natif Tcf le lit.
    Mesure activée si : RGPD non applicable, ou finalités 1 et (8 ou 9) acceptées et fournisseur Google (755) accepté.
-   Aucune donnée saisie n'est envoyée : seulement le type de document ouvert et la création d'un PDF. */
+   Aucune donnée saisie n'est envoyée : seulement le type de document ouvert, l'étape atteinte (numéro) et la création d'un PDF.
+   Version web : les mêmes mesures passent par Google Analytics, seulement si gtag.js a été chargé, donc après accord dans le message du site. */
 const Stats=(()=>{
  const P=NATIVE&&CAP.Plugins||{},F=P.FirebaseAnalytics,T=P.Tcf;let on=false;
  const bit=(s,n)=>!!s&&s.length>=n&&s[n-1]==='1';
@@ -2062,7 +2063,8 @@ const Stats=(()=>{
   try{await F.setConsent({type:'ANALYTICS_STORAGE',status:ok?'GRANTED':'DENIED'});await F.setEnabled({enabled:ok})}catch(e){}
   if(ok&&view&&view!=='home')screen(view);
  }
- const ev=(name,params)=>{if(on&&F)F.logEvent({name,params:params||{}}).catch(()=>{})};
+ const webOk=()=>!NATIVE&&typeof window.gtag==='function'&&!!document.querySelector('script[src*="googletagmanager.com/gtag/js"]');
+ const ev=(name,params)=>{try{if(on&&F)F.logEvent({name,params:params||{}}).catch(()=>{});else if(webOk())window.gtag('event',name,params||{})}catch(e){}};
  const screen=n=>{if(on&&F)F.setCurrentScreen({screenName:n}).catch(()=>{})};
  return {apply,ev,screen};
 })();
@@ -2161,11 +2163,11 @@ function reminders(){
 }
 
 /* ================= Moteur d'écrans ================= */
-let view='home',doc=null,d={},cur=0;
+let view='home',doc=null,d={},cur=0,stepTop=-1;
 function open(id){
  view=id;doc=DOCS[id];Stats.screen(id);Stats.ev('ouvrir_document',{document:id});
  try{d=JSON.parse(localStorage.getItem(doc.key)||'{}')}catch(e){d={}}
- doc.init(d);cur=Math.min(+(d._step||0),doc.steps.length-1);
+ doc.init(d);cur=Math.min(+(d._step||0),doc.steps.length-1);stepTop=-1;
 }
 const save=()=>{if(doc)try{localStorage.setItem(doc.key,JSON.stringify(d))}catch(e){}};
 const ONLY=window.ATTEST_ONLY&&DOCS[window.ATTEST_ONLY]?window.ATTEST_ONLY:null;
@@ -2193,6 +2195,7 @@ function render(){
  $('#home').hidden=home;$('#progw').hidden=home;$('#nav').hidden=home;
  if(home){$('#title').textContent='Attestations faciles';$('#sub').textContent='Vos documents remplis pas à pas, signés et envoyés en PDF';$('#dots').innerHTML='';$('#view').innerHTML=homeHTML();window.scrollTo({top:0});return}
  const S=doc.steps,s=S[cur];d._step=cur;save();
+ if(cur>stepTop){stepTop=cur;Stats.ev('etape_document',{document:view,etape:cur+1,total:S.length})}
  $('#title').textContent=doc.title;$('#sub').textContent=doc.sub;
  $('#bar').style.width=((cur+1)/S.length*100)+'%';
  $('#dots').innerHTML=S.map((x,i)=>`<button type="button" data-go="${i}" class="${i===cur?'on':i<cur?'done':''}" aria-label="Étape ${i+1} : ${esc(x.t)}">${i+1}</button>`).join('');
@@ -2247,7 +2250,7 @@ $('#home').onclick=goHome;
 $('#prev').onclick=()=>{if(cur>0){cur--;render()}else goHome()};
 $('#next').onclick=()=>{
  if(cur===doc.steps.length-1){const ok=$('#out');ok.innerHTML=`<div class="msg">Effacer toutes les réponses${doc.maxPh?', les signatures et les photos':' et les signatures'}, et commencer un nouveau document ? <button type="button" class="link" id="reset">Oui, effacer</button></div>`;
-  $('#reset').onclick=()=>{d={};doc.init(d);save();for(const p of myPh()){if(purls.has(p.id)){URL.revokeObjectURL(purls.get(p.id));purls.delete(p.id)}IDB.del(p.id).catch(()=>{})}photos=photos.filter(p=>(p.doc||'temoin')!==view);cur=0;render()};ok.scrollIntoView({behavior:'smooth'});return}
+  $('#reset').onclick=()=>{d={};doc.init(d);save();for(const p of myPh()){if(purls.has(p.id)){URL.revokeObjectURL(purls.get(p.id));purls.delete(p.id)}IDB.del(p.id).catch(()=>{})}photos=photos.filter(p=>(p.doc||'temoin')!==view);cur=0;stepTop=-1;render()};ok.scrollIntoView({behavior:'smooth'});return}
  cur++;render()};
 
 /* ================= Écriture au doigt ================= */
@@ -2301,7 +2304,7 @@ async function saveBytes(bytes,model){
 function bindRecap(){
  Agenda.bind(reminders());
  const out=$('#out'),say=(t,err)=>out.innerHTML=`<div class="msg${err?' err':''}">${t}</div>`;
- const busy=async(b,model,fn)=>{const lab=b.textContent;b.disabled=true;b.textContent='Un instant…';try{await Ads.gate()}catch(e){}b.textContent='Génération…';try{await fn(await doc.build(model));Stats.ev('document_pdf',{document:view})}catch(e){if(cancelled(e))say('Envoi annulé.');else say('Impossible de terminer : '+esc(e&&e.message||e),1)}b.disabled=false;b.textContent=lab};
+ const busy=async(b,model,fn)=>{const lab=b.textContent;b.disabled=true;b.textContent='Un instant…';try{await Ads.gate()}catch(e){}b.textContent='Génération…';try{await fn(await doc.build(model));Stats.ev('document_pdf',{document:view,mode:{dl:'telecharger',model:'modele',mail:'mail','lrar-dl':'recommande'}[b.id]||b.id})}catch(e){if(cancelled(e))say('Envoi annulé.');else say('Impossible de terminer : '+esc(e&&e.message||e),1)}b.disabled=false;b.textContent=lab};
  $('#dl').onclick=e=>busy(e.currentTarget,false,async b=>say(await saveBytes(b,false)));
  const mb=$('#model');if(mb)mb.onclick=e=>busy(e.currentTarget,true,async b=>say(await saveBytes(b,true)+' Imprimez aussi le Cerfa vierge (service-public.fr) et recopiez-y le texte à la main.'));
  $('#mail').onclick=e=>busy(e.currentTarget,false,async b=>say(await sendMail(b,doc.mail(),'Envoyer le document')));
