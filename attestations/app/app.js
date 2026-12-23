@@ -354,6 +354,7 @@ const DEMEURE={
    {k:'demlibre',l:'Ce que vous exigez',ty:'text',h:'Complète la phrase « Je vous mets en demeure de… ». Exemple : « me rendre la perceuse prêtée le 2 avril ».',if:x=>x.type==='autre'},
    {k:'recit',l:'Précisions sur les faits',ty:'area',h:'Facultatif : relances déjà faites, dates, échanges. Une ou deux phrases suffisent.'}]},
   {t:'Délai',fields:[{k:'delai',l:'Délai laissé au destinataire',ty:'radio',o:[['8','8 jours'],['15','15 jours'],['30','30 jours']],h:'15 jours est le plus courant. Un délai trop court peut être jugé déraisonnable.'}]},
+  envoiStep(),
   {t:'Date et signature',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],post:()=>sigHTML('Signez avec le doigt'),pads:[['sigT','sig']],recapRows:()=>[['Signature',d.sigt?'Oui':'Non']]},
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -364,9 +365,9 @@ const DEMEURE={
   if(!d.dnom||!d.dadr)m.push('destinataire');if(!d.sigt)m.push('signature');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'adresse mail du destinataire',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Pour que la mise en demeure compte :</b> imprimez le PDF et envoyez-le en <b>lettre recommandée avec accusé de réception</b> (à La Poste, ou en ligne sur le site de La Poste). Le mail seul ne prouve pas la réception.</p></div>`,
+ recapAfter:()=>voie()!=='ar'?noteSansAR():`<div class="note" style="margin-top:16px"><p><b>Pour que la mise en demeure compte :</b> envoyez le PDF en <b>lettre recommandée avec accusé de réception</b>, en ligne ou au bureau de poste. Le mail seul ne prouve pas la réception.</p></div>`,
  fname:()=>{const n=clean1(d.dnom).replace(/[^\wÀ-ÿ -]/g,'').replace(/\s+/g,'_').slice(0,30);return `Mise_en_demeure${n?'_'+n:''}_${d.le||today}.pdf`},
- mail(){const l=letter(),who=fullName();return {to:clean1(d.mailto),subj:l.objet,body:`${d.dciv==='m'?'Monsieur':d.dciv==='mme'?'Madame':'Madame, Monsieur'},\n\nVeuillez trouver ci-joint une lettre de mise en demeure, qui vous est également adressée par courrier recommandé avec accusé de réception.\n\n${who}`}},
+ mail(){const l=letter(),who=fullName();return {to:clean1(d.mailto),subj:l.objet,body:`${d.dciv==='m'?'Monsieur':d.dciv==='mme'?'Madame':'Madame, Monsieur'},\n\nVeuillez trouver ci-joint une lettre de mise en demeure${aussiCourrier()}.\n\n${who}`}},
  async build(){
   const {PDFDocument,StandardFonts}=PDFLib;
   const doc=await PDFDocument.create();
@@ -383,7 +384,7 @@ const DEMEURE={
   y-=10;
   line(enc(`${clean1(d.faita)||clean1(d.ville)||'…'}, le ${fr(d.le)||'…'}`),font,W/2+10);
   y-=8;
-  line(enc('Lettre recommandée avec accusé de réception'),bold);
+  if(headVoie())line(enc(headVoie()),bold);
   const l=letter();
   for(const s of wrap(enc('Objet : '+l.objet),bold,SZ,[TW]))line(s,bold);
   y-=10;
@@ -683,15 +684,78 @@ const RECIP=(what,ex)=>[
 const senderLines=()=>[fullName(),d.adr,[d.cp,d.ville].filter(Boolean).join(' '),d.tel&&'Tél. : '+d.tel,d.mail];
 const recipLines=()=>[d.dnom,d.dadr,[d.dcp,d.dville].filter(Boolean).join(' ')];
 /* Envoi en recommandé avec AR par un service en ligne (l'utilisateur paie sur le site du service ; Vitfix n'encaisse rien) */
-const LRAR_LINKS=[['La Poste','https://www.laposte.fr/envoi-courrier-en-ligne','laposte.fr'],['Merci Facteur','https://www.merci-facteur.com/lettres/lrar/lettre-recommandee.php','merci-facteur.com']];
+const LP_AR='https://www.laposte.fr/lettre-recommandee-en-ligne',LP_SIMPLE='https://www.laposte.fr/envoi-courrier-en-ligne',MF_AR='https://www.merci-facteur.com/lettres/lrar/lettre-recommandee.php';
 const lrarAddr=()=>recipLines().map(clean1).filter(Boolean).join('\n');
-const lrarBlock=()=>{if(view==='preavis'&&d.mode!=='lrar')return '';const a=lrarAddr();return `<div class="note lrar" style="margin-top:16px"><p><b>📮 Envoyer en recommandé avec AR, sans vous déplacer</b></p>
-<p>Un service en ligne imprime votre lettre, la poste en <b>recommandé avec accusé de réception</b> et vous renvoie la preuve de dépôt puis l’accusé de réception. Comptez environ 7 à 9 € pour une lettre d’une page, à payer sur leur site.</p>
-<ol style="margin:6px 0 8px;padding-left:20px"><li>Enregistrez le PDF de votre lettre.</li><li>Ouvrez un service ci-dessous et envoyez-y le PDF.</li><li>Indiquez l’adresse du destinataire${a?' (à copier ci-dessous)':''}.</li></ol>
+/* Mode d'envoi. Préavis et démission ont leur propre question (d.mode). Les autres lettres : d.voie = 'ar' (recommandé avec AR),
+   'simple' (lettre simple) ou 'ligne' (mail, espace client). COURRIER = choix par défaut de chaque lettre. */
+const COURRIER={demeure:'ar',retract:'ar',resil:'ar',travaux:'ar',colis:'ar',fps:'ar',fraude:'ar',recours:'ar',conformite:'ar',sepa:'ar',depot:'ar',frais:'ar',vol:'ligne',energie:'ligne',insalubre:'ligne',echeancier:'ligne'};
+const voie=()=>view==='preavis'||view==='demission'?(d.mode==='lrar'?'ar':''):d.voie||COURRIER[view]||'ar';
+const headVoie=()=>voie()==='ar'?'Lettre recommandée avec accusé de réception':'';
+/* « qui vous est également adressée par… » du mail d'accompagnement */
+const aussiCourrier=()=>({ar:', qui vous est également adressée par courrier recommandé avec accusé de réception',simple:', qui vous est également adressée par courrier'})[voie()]||'';
+/* Dates : 3 jours ouvrés (lundi à vendredi, hors jours fériés) = délai indicatif de La Poste pour l'envoi en ligne ; un envoi du week-end
+   ou d'un jour férié part le jour ouvré suivant. Un recommandé non remis est gardé 15 jours calendaires (art. R. 1-1-6 CPCE).
+   rec = arrivée estimée, tard = dernier jour de retrait. */
+const plusOuvres=(iso,n)=>{let e=isoD(iso);if(!e)return null;const ouvre=()=>e.getUTCDay()%6!==0&&!ferie(e),suiv=()=>{do e=new Date(e.getTime()+864e5);while(!ouvre())};if(!ouvre())suiv();while(n-->0)suiv();return isoS(e)};
+const envoiCalc=()=>{const env=d.envoi||today,v=voie(),rec=v==='ligne'?env:plusOuvres(env,3);return {env,rec,tard:v==='ar'?addD(rec,15):null}};
+const DELAI_LP='3 jours ouvrés après l’envoi, délai indicatif de La Poste ; en ligne, commandez avant 14 h';
+/* Dernier jour pour ENVOYER la lettre, quand la loi en fixe un. Colis abîmé confié à un transporteur : 3 jours hors fériés (L. 133-3 C. com.) */
+const reservesColis=()=>view==='colis'&&!colisVendeur()&&d.etat==='abime';
+function limiteEnvoi(){
+ if(view==='retract')return retractInfo().fin;
+ if(view==='fps')return d.majore==='oui'?null:fpsFin();
+ if(view==='recours')return hasCRA()?recoursFin():null;
+ if(reservesColis()&&d.livdate){let e=isoD(d.livdate),n=3;while(n>0){e=new Date(e.getTime()+864e5);if(!ferie(e))n--}return isoS(e)}
+ return null;
+}
+/* Délai qui part de la réception, pour les lettres qui en fixent un : [phrase, calcul de la date de fin] */
+function delaiCourrier(){
+ if(view==='demeure'){const n=+(d.delai||15);return [`Le délai de ${n} jours laissé au destinataire se termine`,x=>addD(x,n)]}
+ if(view==='travaux'){const n=+(d.delai||30);return [`Le délai de ${n} jours laissé au propriétaire se termine`,x=>addD(x,n)]}
+ if(view==='depot'&&depotCalc().m)return ['Le délai de 8 jours laissé au bailleur se termine',x=>addD(x,8)];
+ if(view==='vol')return ['Le délai d’un mois laissé à la compagnie se termine',x=>addMonths(x,1)];
+ if(view==='resil'&&isTel()&&(d.effet||'asap')==='asap')return ['La résiliation prend effet au plus tard 10 jours après la réception, soit',x=>addD(x,10)];
+ if(view==='resil'&&isAssur()&&d.anc==='plus')return ['La résiliation prend effet un mois après la réception, soit',x=>addMonths(x,1)];
+ return null;
+}
+const envLimite=()=>{
+ const l=limiteEnvoi();if(!l||(d.envoi||today)<=l)return '';
+ const plus=view==='colis'?' Si le livreur ne vous a pas laissé vérifier le colis, vous avez 10 jours (article L. 224-65 du code de la consommation) : envoyez-la sans attendre.':view==='recours'?' Vérifiez aussi le jour où vous avez reçu la décision : c’est lui qui compte.':'';
+ return l>=today?`<p><b>Attention : cette date d’envoi est après la date limite du ${esc(frLong(l))}.</b> Envoyez la lettre au plus tard ce jour-là.${plus}</p>`
+  :`<p><b>Attention : le délai pour envoyer cette lettre semble dépassé</b> (date limite : ${esc(frLong(l))}). Elle risque d’être refusée.${plus}${view==='retract'?' Exception : si le professionnel ne vous a pas informé de votre droit de rétractation, le délai est prolongé de 12 mois (article L. 221-20 du code de la consommation).':''}</p>`};
+const envAlerte=()=>envLimite()+((d.envoi||today)<today?'<p><b>Attention : cette date d’envoi est déjà passée.</b> Si votre lettre n’est pas encore partie, indiquez la date du jour ou une date à venir.</p>':'');
+const envAnnonce=()=>`<p>📮 <b>Pas besoin de vous déplacer :</b> à l’étape ${doc.steps.length} (« ${esc(doc.steps[doc.steps.length-1].t)} »), vous pourrez envoyer ce courrier ${voie()==='ar'?'en recommandé avec accusé de réception':'en lettre simple'} directement en ligne, sur le site de La Poste.</p>`;
+const mailPreuve=()=>{const l=limiteEnvoi();return '<b>Un mail ne prouve pas que le destinataire l’a reçu.</b> Demandez une confirmation écrite et gardez une copie.'+(reservesColis()?'':l&&l>=today?` Sans confirmation, envoyez un recommandé avec accusé de réception au plus tard le ${esc(frLong(l))}.`:' Sans réponse sous quelques jours, envoyez un recommandé avec accusé de réception.')};
+const COLIS_LR='<b>Attention :</b> face à un transporteur, les réserves sur un colis abîmé doivent être confirmées par lettre recommandée dans les 3 jours (article L. 133-3 du code de commerce).';
+function envoiInfo(){
+ const c=envoiCalc(),v=voie(),D=delaiCourrier(),b=x=>`<b>${esc(frLong(x))}</b>`;let h=envAlerte();
+ if(v!=='ligne')h+=`<p>Arrivée estimée de la lettre : ${b(c.rec)} (${v==='simple'?'3 jours ouvrés après l’envoi, par prudence ; l’envoi en ligne peut être plus rapide':DELAI_LP}).</p>`;
+ if(c.tard)h+=`<p><b>Avec la marge :</b> si le destinataire est absent, il a 15 jours pour retirer la lettre. Comptez alors jusqu’au ${b(c.tard)}.</p>`;
+ if(D)h+=`<p>${D[0]} vers le ${b(D[1](c.rec))}${c.tard?`, ou le ${b(D[1](c.tard))} si la lettre est retirée le dernier jour`:''}.</p>`;
+ if(v==='simple')h+='<p><b>Une lettre simple ne prouve ni l’envoi ni la réception.</b> En cas de litige, le recommandé avec accusé de réception est plus sûr.</p>';
+ if(reservesColis()&&v!=='ar')h+=`<p>${COLIS_LR}</p>`;
+ if(v==='ligne')h+=view==='fps'?'<p><b>Un mail ordinaire ne suffit pas</b>, sauf si l’avis de paiement indique cette adresse : le recours serait irrecevable (article R. 2333-120-13 du code général des collectivités territoriales). Gardez l’accusé d’enregistrement du service en ligne.</p>':`<p>${mailPreuve()}</p>`;else h+=envAnnonce();
+ return `<div class="note">${h}</div>`;
+}
+/* FPS : le recours doit partir en recommandé avec AR ou par voie électronique (art. R. 2333-120-13 CGCT), pas en lettre simple */
+function envoiStep(){return {t:'Envoi de la lettre',fields:[
+  {k:'voie',l:'Comment allez-vous l’envoyer ?',ty:'radio',o:[['ar','Lettre recommandée avec accusé de réception'],['simple','Lettre simple'],['ligne','Par mail ou sur le site du destinataire']]},
+  {k:'envoi',l:'Date d’envoi de la lettre',ty:'date',def:()=>today,h:'Le jour où vous comptez envoyer la lettre. L’appli calcule la suite.'}],
+ post:()=>`<div id="envinfo">${envoiInfo()}</div>`,live:['envoi'],liveFn:()=>{const c=$('#envinfo');if(c)c.innerHTML=envoiInfo()}}}
+const envoiFps=()=>{const s=envoiStep();s.fields[0].o=[s.fields[0].o[0],['ligne','Par le service en ligne indiqué sur l’avis de paiement']];return s};
+/* Envoi en ligne depuis l'étape finale (l'utilisateur paie sur le site du service ; Vitfix n'encaisse rien) */
+const lrarBlock=()=>{
+ const v=voie();if(!v)return '';
+ const a=lrarAddr(),ar=v!=='simple',simple=v==='simple'||v==='ligne'&&view!=='fps';
+ const lien=(n,u,pri)=>`<a class="btn${pri?' pri':''}" style="display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center;margin-bottom:8px" href="${u}" target="_blank" rel="noopener">${n}</a>`;
+ const al=view==='preavis'?'':envAlerte();
+ return `${al?`<div class="note warn" style="margin-top:16px">${al}</div>`:''}<div class="note lrar" style="margin-top:16px"><p><b>📮 ${v==='ar'?'Envoyer en recommandé avec AR':v==='simple'?'Envoyer en lettre simple':'Vous préférez un courrier papier ? Envoyez-le'} en ligne, sans vous déplacer</b></p>
+<p>${ar?'Un service en ligne imprime votre lettre, la poste en <b>recommandé avec accusé de réception</b> et vous donne la preuve de dépôt puis l’accusé de réception. Comptez environ 7 à 9 € pour une lettre d’une page, à payer sur leur site.':'La Poste imprime votre lettre, la met sous enveloppe et la distribue. Comptez environ 2 € pour une lettre d’une page, à payer sur son site. Une lettre simple ne donne pas de preuve de réception.'}${ar&&simple?' La lettre simple coûte environ 2 €, mais sans preuve de réception.':''}</p>
+<ol style="margin:6px 0 8px;padding-left:20px"><li>Enregistrez le PDF de votre lettre.</li><li>Ouvrez ${ar?'un service':'le service'} ci-dessous et envoyez-y le PDF.${ar?' <b>Sur le site de La Poste, cochez l’option « Avis de réception »</b> : elle n’est pas comprise d’office.':''}</li><li>Indiquez l’adresse du destinataire${a?' (à copier ci-dessous)':''}.</li></ol>
 ${a?`<pre id="lrar-addr" style="white-space:pre-wrap;font:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px">${esc(a)}</pre><button type="button" class="btn" id="lrar-copy" style="width:100%;margin-bottom:8px">Copier l’adresse du destinataire</button>`:''}
 <button type="button" class="btn pri" id="lrar-dl" style="width:100%;margin-bottom:8px">1. Enregistrer le PDF</button>
-<div style="display:flex;gap:8px">${LRAR_LINKS.map(([n,u])=>`<a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center" href="${u}" target="_blank" rel="noopener">2. ${n}</a>`).join('')}</div>
-<p style="font-size:12.5px;color:var(--mute);margin-top:8px">Services indépendants de Vitfix, payants. Gardez la preuve de dépôt et l’accusé de réception avec votre copie de la lettre.</p></div>`};
+${ar?lien('2. Recommandé avec AR sur le site de La Poste',LP_AR)+lien('2. Ou recommandé avec AR par Merci Facteur',MF_AR):''}${simple?lien('2. '+(ar?'Ou lettre':'Lettre')+' simple sur le site de La Poste',LP_SIMPLE):''}
+<p style="font-size:12.5px;color:var(--mute);margin-top:8px">Services indépendants de Vitfix, payants. ${ar?'Gardez la preuve de dépôt et l’accusé de réception avec votre copie de la lettre.':'Gardez une copie de la lettre.'}</p></div>`};
 const SALUT='Je vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.';
 const letterPreview=(objet,paras)=>`<div class="note"><p><b>Aperçu de la lettre</b></p><p><b>Objet : ${esc(objet)}</b></p><p>Madame, Monsieur,</p>${paras.map(p=>`<p>${esc(p)}</p>`).join('')}<p style="font-size:13px;color:var(--mute)">Pour modifier le texte, revenez aux étapes précédentes.</p></div>`;
 const letterMissing=()=>{const m=[];if(!d.nom||!d.prenom)m.push('vos nom et prénom');if(!d.adr||!d.ville)m.push('votre adresse');if(!d.dnom)m.push('destinataire');if(!d.sigt)m.push('signature');return m};
@@ -708,7 +772,7 @@ async function letterPDF(o){
  block(senderLines());y-=8;
  block(recipLines(),W/2+10);y-=10;
  line(enc(`${clean1(d.faita)||clean1(d.ville)||'…'}, le ${fr(d.le)||'…'}`),font,W/2+10);y-=8;
- const head=o.head!==undefined?o.head:(o.rec===false?'':'Lettre recommandée avec accusé de réception');if(head)line(enc(head),bold);
+ const head=o.head!==undefined?o.head:headVoie();if(head)line(enc(head),bold);
  for(const s of wrap(enc('Objet : '+o.objet),bold,SZ,[TW]))line(s,bold);
  y-=10;line(enc('Madame, Monsieur,'));y-=6;
  for(const p of [...o.paras,SALUT]){for(const s of wrap(enc(clean1(p)),font,SZ,[TW]))line(s);y-=7}
@@ -729,7 +793,9 @@ async function letterPDF(o){
  return finish(pdf);
 }
 const letterSigStep=()=>({t:'Date et signature',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],post:()=>sigHTML('Signez avec le doigt'),pads:[['sigT','sig']],recapRows:()=>[['Signature',d.sigt?'Oui':'Non']]});
-const lrarNote=()=>`<div class="note" style="margin-top:16px"><p><b>Pour avoir une preuve :</b> imprimez le PDF et envoyez-le en <b>lettre recommandée avec accusé de réception</b> (à La Poste ou en ligne). Le mail seul ne prouve pas la date de réception.</p></div>`;
+/* Fin d'une lettre envoyée sans recommandé : dire ce qui manque comme preuve, sans contredire le choix fait */
+const noteSansAR=(plus='')=>`<div class="note" style="margin-top:16px"><p>${voie()==='ligne'?mailPreuve():'<b>Une lettre simple ne prouve pas la réception.</b> Pour avoir une preuve, revenez à l’étape « Envoi de la lettre » et choisissez le recommandé : la mention sera ajoutée au PDF.'}</p>${plus?`<p>${plus}</p>`:''}</div>`;
+const lrarNote=()=>voie()==='ar'?`<div class="note" style="margin-top:16px"><p><b>Pour avoir une preuve :</b> envoyez le PDF en <b>lettre recommandée avec accusé de réception</b> (en ligne avec les boutons ci-dessus, ou au bureau de poste). Le mail seul ne prouve pas la date de réception.</p></div>`:noteSansAR(reservesColis()?COLIS_LR:'');
 const fnDest=()=>{const n=fnPart(d.dnom);return n?'_'+n:''};
 
 /* Dates : jours fériés français, délai qui finit un samedi, dimanche ou jour férié → jour ouvrable suivant */
@@ -780,6 +846,7 @@ const RETRACT={
    post:()=>`<div id="rinfo">${retractInfo().html}</div>`,live:['cdate','recep'],liveFn:()=>{const c=$('#rinfo');if(c)c.innerHTML=retractInfo().html}},
   {t:'Vous',fields:SENDER()},
   {t:'Le vendeur',fields:RECIP('du vendeur (société)','Exemple : « Boulanger SA », « SFR ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -790,7 +857,7 @@ const RETRACT={
  mailHint:'service client du vendeur',
  recapAfter:lrarNote,
  fname:()=>`Retractation${fnDest()}_${d.le||today}.pdf`,
- mail(){return {to:clean1(d.mailto),subj:retractObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma lettre de rétractation, qui vous est également adressée par courrier recommandé avec accusé de réception.\n\n${fullName()}`}},
+ mail(){return {to:clean1(d.mailto),subj:retractObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma lettre de rétractation${aussiCourrier()}.\n\n${fullName()}`}},
  build(){return letterPDF({objet:retractObjet(),paras:retractParas()})}
 };
 
@@ -812,7 +879,8 @@ function resilParas(){
  L.push(`Par la présente, je vous informe de ma décision de résilier mon contrat ${ctLabel()}${ids?` (${ids})`:''}${clean1(d.titulaire)?`, souscrit au nom de ${clean1(d.titulaire)}`:''}.`);
  if(isAssur()&&d.anc==='plus')L.push(`Ce contrat ayant été souscrit il y a plus d’un an, je le résilie en application de ${d.ctype==='mutuelle'?'l’article L. 221-10-2 du code de la mutualité (ou, selon votre organisme, de l’article L. 113-15-2 du code des assurances ou L. 932-21-1 du code de la sécurité sociale)':'l’article L. 113-15-2 du code des assurances'}. La résiliation prend effet un mois après la réception de la présente lettre.`);
  else if(isAssur()&&d.effet==='echeance')L.push(`Je vous demande de prendre en compte cette résiliation à la prochaine échéance annuelle du contrat.`);
- if(isTel())L.push(`Conformément à l’article L. 224-39 du code de la consommation, cette résiliation doit prendre effet au plus tard dix jours après la réception de la présente lettre${d.effet==='date'&&d.effetdate?`, et je souhaite qu’elle prenne effet le ${fr(d.effetdate)}`:''}.`);
+ if(isTel()&&d.effet==='echeance')L.push(`Je souhaite que cette résiliation prenne effet à la prochaine échéance du contrat.`);
+ else if(isTel())L.push(`Conformément à l’article L. 224-39 du code de la consommation, cette résiliation doit prendre effet au plus tard dix jours après la réception de la présente lettre${d.effet==='date'&&d.effetdate?`, et je souhaite qu’elle prenne effet le ${fr(d.effetdate)}`:''}.`);
  if(!(isAssur()&&d.anc==='plus')&&!isTel()&&!(isAssur()&&d.effet==='echeance')){
   if(d.effet==='date'&&d.effetdate)L.push(`Je souhaite que cette résiliation prenne effet le ${fr(d.effetdate)}, ou à défaut à la première date possible compte tenu du préavis prévu au contrat.`);
   else if(d.effet==='echeance')L.push(`Je vous demande de prendre en compte cette résiliation à la prochaine échéance du contrat.`);
@@ -843,6 +911,7 @@ const RESIL={
    {k:'motif',l:'Motif',ty:'text',h:'Facultatif : en général, vous n’avez pas à donner de motif. Utile pour un motif légitime (déménagement, perte d’emploi, santé…).'}]},
   {t:'Vous',fields:SENDER()},
   {t:'L’organisme',fields:RECIP('de l’opérateur, de l’assureur ou de la société','Exemple : « Free », « MAIF », « Basic-Fit ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -853,7 +922,7 @@ const RESIL={
  mailHint:'service résiliation de l’organisme',
  recapAfter:lrarNote,
  fname:()=>`Resiliation${fnDest()}_${d.le||today}.pdf`,
- mail(){return {to:clean1(d.mailto),subj:resilObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma lettre de résiliation, qui vous est également adressée par courrier recommandé avec accusé de réception.\n\n${fullName()}`}},
+ mail(){return {to:clean1(d.mailto),subj:resilObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma lettre de résiliation${aussiCourrier()}.\n\n${fullName()}`}},
  build(){return letterPDF({objet:resilObjet(),paras:resilParas()})}
 };
 
@@ -938,6 +1007,7 @@ const VOL={
   {t:'Vous',fields:SENDER()},
   {t:'La compagnie',fields:RECIP('de la compagnie','Exemple : « Air France — Service client ».')},
   {t:'Pièces jointes',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Pièces jointes',phCount()]],fields:[]},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -946,10 +1016,10 @@ const VOL={
  missing(){const m=letterMissing(),c=volCalc();if(!d.pb)m.unshift('problème rencontré');if(!d.volno||!d.vdate)m.unshift('n° et date du vol');if(!c.dist)m.unshift('distance');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'service client de la compagnie',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> passez par le formulaire de réclamation de la compagnie en y joignant ce PDF, ou envoyez-le en <b>lettre recommandée avec accusé de réception</b>. Sans réponse satisfaisante sous 2 mois, saisissez gratuitement le Médiateur Tourisme et Voyage (mtv.travel).</p></div>`,
+ recapAfter:()=>voie()==='simple'?noteSansAR('Sans réponse satisfaisante sous 2 mois, saisissez gratuitement le Médiateur Tourisme et Voyage (mtv.travel).'):`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> passez par le formulaire de réclamation de la compagnie en y joignant ce PDF, ou envoyez-le en <b>lettre recommandée avec accusé de réception</b>. Sans réponse satisfaisante sous 2 mois, saisissez gratuitement le Médiateur Tourisme et Voyage (mtv.travel).</p></div>`,
  fname:()=>`Indemnisation_vol_${fnPart(d.volno)||'vol'}_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:volObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma demande d’indemnisation au titre du règlement (CE) n° 261/2004, avec les justificatifs.\n\n${fullName()}`}},
- build(){return letterPDF({objet:volObjet(),paras:volParas(),pj:myPh().length?'Pièces jointes : réservation, cartes d’embarquement et justificatifs.':'',ph:myPh(),annexTitle:'Pièces jointes : réservation et cartes d’embarquement',rec:false})}
+ build(){return letterPDF({objet:volObjet(),paras:volParas(),pj:myPh().length?'Pièces jointes : réservation, cartes d’embarquement et justificatifs.':'',ph:myPh(),annexTitle:'Pièces jointes : réservation et cartes d’embarquement'})}
 };
 
 /* ================= Document 9 : préavis de départ du locataire ================= */
@@ -959,27 +1029,27 @@ const MOTIF_TXT={zone:'le logement étant situé dans une zone d’urbanisation 
 const ZT_URL='https://www.service-public.gouv.fr/simulateur/calcul/zones-tendues';
 function preavisCalc(){
  const meuble=d.meuble==='oui',motif=meuble?'aucun':(d.motif||'aucun');
- const mois=meuble||motif!=='aucun'?1:3;
- return {meuble,motif,mois,fin:addMonths(d.recep,mois),justif:!meuble&&motif!=='aucun'&&motif!=='zone'};
+ const mois=meuble||motif!=='aucun'?1:3,lr=d.mode==='lrar',e=lr&&!d.recu?envoiCalc():null,rec=lr?d.recu||e.rec:d.recep||today;
+ return {meuble,motif,mois,rec,tard:e&&e.tard,fin:addMonths(rec,mois),justif:!meuble&&motif!=='aucun'&&motif!=='zone'};
 }
 function preavisInfo(){
  const c=preavisCalc();
- return `<div class="note"><p><b>Votre préavis : ${c.mois} mois</b>${c.meuble?' (logement meublé)':c.motif!=='aucun'?' (préavis réduit)':' (logement vide, sans motif de réduction)'}.</p>${c.fin?`<p>${d.mode==='cdj'?'Si le congé est signifié':'Si votre propriétaire reçoit la lettre'} le ${esc(fr(d.recep))}, le préavis se termine le <b>${esc(frLong(c.fin))}</b> à minuit. Vous payez le loyer jusqu’à cette date (sauf si un nouveau locataire arrive plus tôt avec l’accord du propriétaire).</p>`:''}${c.justif?'<p><b>Joignez un justificatif</b> de votre situation (étape 5), sinon le préavis redevient de 3 mois.</p>':''}${c.motif==='violences'?'<p>Il faut une ordonnance de protection, ou un document prouvant que votre conjoint, partenaire de Pacs ou concubin fait l’objet de poursuites, d’une mesure alternative aux poursuites ou d’une condamnation. <b>Une plainte seule ne suffit pas.</b></p><p>Si vous avez signé le bail à deux, choisissez le recommandé avec accusé de réception : sous conditions, il peut aussi mettre fin à votre solidarité pour les loyers à venir (article 8-2 de la loi du 6 juillet 1989).</p>':''}</div>`;
+ return `<div class="note"><p><b>Votre préavis : ${c.mois} mois</b>${c.meuble?' (logement meublé)':c.motif!=='aucun'?' (préavis réduit)':' (logement vide, sans motif de réduction)'}.</p>${c.tard?envAlerte():''}${d.mode==='lrar'&&d.recu&&(d.recu>today||d.envoi&&d.recu<d.envoi)?`<p><b>Vérifiez la date de l’accusé de réception :</b> elle est ${d.recu>today?'dans le futur':'avant la date d’envoi'}.</p>`:''}${c.fin?`<p>${c.tard?`Lettre envoyée le ${esc(fr(d.envoi||today))} : elle devrait arriver vers le <b>${esc(frLong(c.rec))}</b> (${DELAI_LP}). Le préavis se terminerait alors`:d.mode==='lrar'?`Votre propriétaire a reçu la lettre le ${esc(fr(c.rec))} : le préavis se termine`:`${d.mode==='cdj'?'Si le congé est signifié':'Si votre propriétaire reçoit la lettre'} le ${esc(fr(c.rec))}, le préavis se termine`} le <b>${esc(frLong(c.fin))}</b> à minuit. Vous payez le loyer jusqu’à cette date (sauf si un nouveau locataire arrive plus tôt avec l’accord du propriétaire).</p>`:''}${c.tard?`<p><b>Avec la marge :</b> si le propriétaire est absent, il a 15 jours pour retirer la lettre. S’il la retire le dernier jour, le ${esc(fr(c.tard))}, le préavis se termine le <b>${esc(frLong(addMonths(c.tard,c.mois)))}</b>. La date exacte dépend du jour où il reçoit la lettre, inscrit sur l’accusé de réception. <b>S’il ne la retire jamais, le préavis ne démarre pas :</b> il faudra une remise en main propre ou un commissaire de justice.</p>`:''}${c.justif?'<p><b>Joignez un justificatif</b> de votre situation (étape 5), sinon le préavis redevient de 3 mois.</p>':''}${c.motif==='violences'?'<p>Il faut une ordonnance de protection, ou un document prouvant que votre conjoint, partenaire de Pacs ou concubin fait l’objet de poursuites, d’une mesure alternative aux poursuites ou d’une condamnation. <b>Une plainte seule ne suffit pas.</b></p><p>Si vous avez signé le bail à deux, choisissez le recommandé avec accusé de réception : sous conditions, il peut aussi mettre fin à votre solidarité pour les loyers à venir (article 8-2 de la loi du 6 juillet 1989).</p>':''}</div>`;
 }
 const preavisHead=()=>d.mode==='main'?'Lettre remise en main propre contre émargement':d.mode==='cdj'?'Congé signifié par commissaire de justice':'Lettre recommandée avec accusé de réception';
 function preavisParas(){
- const c=preavisCalc(),L=[];
+ const c=preavisCalc(),L=[],rec=c.rec;
  L.push(`Par la présente, je vous donne congé du logement${c.meuble?' meublé':''} que je loue ${clean1(d.logadr)?'au '+clean1(d.logadr):'à l’adresse ci-dessus'}${d.baildate?`, en vertu du bail signé le ${fr(d.baildate)}`:''}.`);
  if(c.meuble)L.push(`S’agissant d’un logement meublé, le délai de préavis est d’un mois (article 25-8 de la loi n° 89-462 du 6 juillet 1989).`);
  else if(c.motif!=='aucun')L.push(`Conformément à l’article 15 de la loi n° 89-462 du 6 juillet 1989, mon délai de préavis est réduit à un mois, ${MOTIF_TXT[c.motif]}.${c.justif?' Vous trouverez ci-joint le justificatif correspondant.':''}`);
  else L.push(`Conformément à l’article 15 de la loi n° 89-462 du 6 juillet 1989, le délai de préavis est de trois mois.`);
- L.push(d.mode==='cdj'?`Ce délai court à compter de la signification du présent congé${c.fin?` ; il prendra donc fin le ${fr(c.fin)} si elle a lieu le ${fr(d.recep)}`:''}.`:`Ce délai court à compter de la réception de la présente lettre${c.fin?` ; il prendra donc fin le ${fr(c.fin)} si vous la recevez le ${fr(d.recep)}`:''}.`);
+ L.push(d.mode==='cdj'?`Ce délai court à compter de la signification du présent congé${c.fin?` ; il prendra donc fin le ${fr(c.fin)} si elle a lieu le ${fr(rec)}`:''}.`:`Ce délai court à compter de la réception de la présente lettre${c.fin?` ; il prendra donc fin le ${fr(c.fin)} si vous la recevez le ${fr(rec)}`:''}.`);
  L.push(`Je vous propose de convenir ensemble de la date de l’état des lieux de sortie et de la remise des clés. Je vous remercie de me restituer le dépôt de garantie dans les délais prévus par l’article 22 de la même loi${clean1(d.newadr)?`, à ma nouvelle adresse : ${clean1(d.newadr)}`:''}.`);
  return L;
 }
 const PREAVIS={
  key:'attest_preavis_v1',title:'Préavis de départ',sub:'Le locataire donne congé de son logement',
- init:x=>{if(!x.le)x.le=today;if(!x.meuble)x.meuble='non';if(!x.motif)x.motif='aucun';if(!x.mode)x.mode='lrar';if(!x.recep)x.recep=isoS(new Date(isoD(today).getTime()+3*864e5))},
+ init:x=>{if(!x.le)x.le=today;if(!x.meuble)x.meuble='non';if(!x.motif)x.motif='aucun';if(!x.mode)x.mode='lrar'},
  maxPh:3,phLabels:[],phIntro:()=>`<p>Pour un préavis réduit, joignez le <b>justificatif</b> de votre situation : attestation de l’employeur, lettre de licenciement, attestation Pôle emploi / France Travail, certificat médical, attestation CAF (RSA, AAH), attribution du logement social, ordonnance de protection, document prouvant les poursuites ou la condamnation…</p><p>Les photos sont ajoutées à la fin du PDF (3 au maximum). Pour une zone tendue, aucun justificatif n’est demandé.</p>`,
  phBtn:n=>n?'Ajouter une autre page':'Photographier le justificatif',
  steps:[
@@ -996,9 +1066,12 @@ const PREAVIS={
    post:()=>`<div id="pinfo">${preavisInfo()}</div>`},
   {t:'Envoi de la lettre',fields:[
    {k:'mode',l:'Comment allez-vous la remettre ?',ty:'radio',o:[['lrar','Lettre recommandée avec accusé de réception'],['main','En main propre, contre signature'],['cdj','Par commissaire de justice']]},
-   {k:'recep',l:'Date de réception, de remise ou de signification (prévue)',ty:'date',h:'En recommandé, c’est le jour où le propriétaire reçoit vraiment la lettre, pas celui de l’avis de passage. Comptez une marge, puis refaites le calcul avec la date de l’avis de réception. En main propre, c’est la date de remise. Par commissaire de justice, c’est la date de la signification.'},
+   {k:'envoi',l:'Date d’envoi du courrier',ty:'date',def:()=>today,if:x=>x.mode==='lrar',h:'Le jour où vous comptez envoyer la lettre. L’appli calcule la date de réception et la fin du préavis.'},
+   {k:'recu',l:'Date inscrite sur l’accusé de réception',ty:'date',if:x=>x.mode==='lrar',h:'Facultatif : à remplir quand vous l’avez reçu. L’appli refait alors le calcul avec la date exacte.'},
+   {k:'recep',l:'Date de remise en main propre',ty:'date',def:()=>today,if:x=>x.mode==='main',h:'Le jour où le propriétaire signe le reçu. Le préavis part de cette date.'},
+   {k:'recep',l:'Date de la signification (prévue)',ty:'date',def:()=>today,if:x=>x.mode==='cdj',h:'Le jour où le commissaire de justice remet le congé. Le préavis part de cette date.'},
    {k:'newadr',l:'Votre future adresse',ty:'text',h:'Facultatif : pour la restitution du dépôt de garantie.'}],
-   post:()=>`<div id="pinfo2">${preavisInfo()}</div>`,live:['recep'],liveFn:()=>{const c=$('#pinfo2');if(c)c.innerHTML=preavisInfo()}},
+   post:()=>`<div id="pinfo2">${preavisInfo()}</div>${d.mode==='lrar'?`<div class="note">${envAnnonce()}</div>`:''}`,live:['recep','envoi','recu'],liveFn:()=>{const c=$('#pinfo2');if(c)c.innerHTML=preavisInfo()}},
   {t:'Vous, le locataire',fields:SENDER()},
   {t:'Justificatif',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Justificatif',phCount()+(myPh().length&&!preavisCalc().justif?', non jointe au PDF (inutile dans votre cas)':'')]],fields:[]},
   {t:'Le propriétaire',fields:RECIP('du propriétaire ou de l’agence','Exemple : « M. Jean DUPONT » ou « Agence Immo Sud ».')},
@@ -1010,7 +1083,7 @@ const PREAVIS={
  missing(){const m=letterMissing(),c=preavisCalc();if(!clean1(d.logadr))m.unshift('adresse du logement');if(c.justif&&!myPh().length)m.push('justificatif');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'mail du propriétaire ou de l’agence',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.mode==='main'?'<b>En main propre :</b> imprimez la lettre en deux exemplaires et faites signer et dater le reçu en bas de page par le propriétaire ; gardez un exemplaire.':d.mode==='cdj'?'<b>Par commissaire de justice :</b> confiez cette lettre et le justificatif éventuel à un commissaire de justice, qui la signifiera au propriétaire. Le préavis part de la date de la signification. Le mail seul ne suffit pas.':'<b>Pour que le préavis compte :</b> imprimez le PDF et envoyez-le en <b>lettre recommandée avec accusé de réception</b>. Le mail seul ne suffit pas. Si le propriétaire ne retire pas le recommandé, le préavis ne démarre pas : choisissez alors un autre mode d’envoi à l’étape 3 (main propre ou commissaire de justice), corrigez la date et refaites le PDF.'}</p></div>`,
+ recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.mode==='main'?'<b>En main propre :</b> imprimez la lettre en deux exemplaires et faites signer et dater le reçu en bas de page par le propriétaire ; gardez un exemplaire.':d.mode==='cdj'?'<b>Par commissaire de justice :</b> confiez cette lettre et le justificatif éventuel à un commissaire de justice, qui la signifiera au propriétaire. Le préavis part de la date de la signification. Le mail seul ne suffit pas.':'<b>Pour que le préavis compte :</b> envoyez le PDF en <b>lettre recommandée avec accusé de réception</b>, en ligne avec les boutons ci-dessus ou au bureau de poste. Le mail seul ne suffit pas. Quand vous recevez l’accusé de réception, indiquez sa date à l’étape 3 : le préavis part du jour où le propriétaire a reçu la lettre. Si le propriétaire ne retire pas le recommandé, le préavis ne démarre pas : choisissez alors un autre mode d’envoi à l’étape 3 (main propre ou commissaire de justice), corrigez la date et refaites le PDF.'}</p></div>`,
  fname:()=>`Preavis_depart_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:'Congé du logement'+(clean1(d.logadr)?' — '+clean1(d.logadr):''),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint mon congé du logement, qui vous est également adressé ${d.mode==='main'?'en main propre':d.mode==='cdj'?'par commissaire de justice':'par courrier recommandé avec accusé de réception'}.\n\n${fullName()}`}},
  build(){return letterPDF({objet:'Congé du logement'+(clean1(d.logadr)?' situé '+clean1(d.logadr):''),head:preavisHead(),paras:preavisParas(),after:d.mode==='main'?['Reçu en main propre le ____ / ____ / ________','Signature du bailleur :']:[],pj:preavisCalc().justif&&myPh().length?'Pièce jointe : justificatif du préavis réduit.':'',ph:preavisCalc().justif?myPh():[],annexTitle:'Pièce jointe : justificatif'})}
@@ -1048,6 +1121,7 @@ const TRAVAUX={
   {t:'Photos',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Photos',phCount()]],fields:[]},
   {t:'Vous, le locataire',fields:SENDER()},
   {t:'Le propriétaire',fields:RECIP('du propriétaire ou de l’agence','Exemple : « M. Jean DUPONT » ou « Agence Immo Sud ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -1058,7 +1132,7 @@ const TRAVAUX={
  mailHint:'mail du propriétaire ou de l’agence',
  recapAfter:lrarNote,
  fname:()=>`Demande_travaux_${d.le||today}.pdf`,
- mail(){return {to:clean1(d.mailto),subj:'Demande de travaux — '+(clean1(d.logadr)||'logement loué'),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma demande de travaux, avec des photos, qui vous est également adressée par courrier recommandé avec accusé de réception.\n\n${fullName()}`}},
+ mail(){return {to:clean1(d.mailto),subj:'Demande de travaux — '+(clean1(d.logadr)||'logement loué'),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma demande de travaux, avec des photos${aussiCourrier()}.\n\n${fullName()}`}},
  build(){return letterPDF({objet:'Demande de travaux — '+((TPB.find(x=>x[0]===d.pb)||[,'logement'])[1]).toLowerCase(),paras:travauxParas(),pj:myPh().length?'Pièces jointes : photos du logement.':'',ph:myPh(),annexTitle:'Pièces jointes : photos'})}
 };
 
@@ -1104,6 +1178,7 @@ const ENERGIE={
   {t:'Photos',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Photos',phCount()]],fields:[]},
   {t:'Vous',fields:SENDER()},
   {t:'Le fournisseur',fields:RECIP('du fournisseur ou du service des eaux','Exemple : « EDF — Service clients », « TotalEnergies », « Eau de Marseille ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -1112,10 +1187,10 @@ const ENERGIE={
  missing(){const m=letterMissing();if(!d.motif)m.unshift('motif');if(!clean1(d.facno)&&!d.facdate)m.unshift('facture contestée');if(!clean1(d.numclient))m.unshift('n° client');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'service clients du fournisseur',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p>Envoyez la lettre par le formulaire de réclamation de votre espace client (en joignant le PDF) ou en <b>lettre recommandée avec accusé de réception</b>. Gardez la date : elle fait courir le délai de 2 mois avant la médiation.</p></div>`,
+ recapAfter:()=>voie()==='simple'?noteSansAR('Gardez la date : elle fait courir le délai de 2 mois avant la médiation.'):`<div class="note" style="margin-top:16px"><p>Envoyez la lettre par le formulaire de réclamation de votre espace client (en joignant le PDF) ou en <b>lettre recommandée avec accusé de réception</b>. Gardez la date : elle fait courir le délai de 2 mois avant la médiation.</p></div>`,
  fname:()=>`Reclamation_facture${fnDest()}_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:energieObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma réclamation concernant la facture${clean1(d.facno)?' n° '+clean1(d.facno):''}, avec les justificatifs.\n\n${fullName()}`}},
- build(){return letterPDF({objet:energieObjet(),paras:energieParas(),pj:myPh().length?'Pièces jointes : photos du compteur et de la facture.':'',ph:myPh(),annexTitle:'Pièces jointes',rec:false})}
+ build(){return letterPDF({objet:energieObjet(),paras:energieParas(),pj:myPh().length?'Pièces jointes : photos du compteur et de la facture.':'',ph:myPh(),annexTitle:'Pièces jointes'})}
 };
 
 /* ================= Document 12 : réclamation pour colis perdu ou abîmé ================= */
@@ -1162,6 +1237,7 @@ const COLIS={
   {t:'Justificatifs',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Justificatifs',phCount()]],fields:[]},
   {t:'Vous',fields:SENDER()},
   {t:'Destinataire',pre:()=>`<div class="note"><p>${colisVendeur()?'Indiquez le <b>vendeur</b> (le site marchand).':'Indiquez le <b>transporteur</b> (service réclamations).'}</p></div>`,fields:RECIP('du vendeur ou du transporteur','Exemple : « Cdiscount — Service client » ou « La Poste — Service clients Colissimo ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -1282,6 +1358,7 @@ const FPS={
   {t:'Justificatifs',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Justificatifs',phCount()]],fields:[]},
   {t:'Vous (titulaire de la carte grise)',fields:SENDER()},
   {t:'Le destinataire',pre:()=>`<div class="note"><p>Recopiez l’adresse « pour contester » indiquée sur l’avis de paiement : c’est la commune ou la société chargée du stationnement, <b>pas l’ANTAI</b>.</p></div>`,fields:RECIP('de la commune ou de la société indiquée sur l’avis','Exemple : « Ville de Marseille — Service des RAPO ».')},
+  envoiFps(),
   letterSigStep(),
   {t:'Votre recours',recap:1,fields:[]}
  ],
@@ -1346,6 +1423,7 @@ const FRAUDE={
   {t:'Justificatifs',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Justificatifs',phCount()]],fields:[]},
   {t:'Vous',fields:SENDER()},
   {t:'Votre banque',fields:RECIP('de la banque et de l’agence','Exemple : « Banque du Sud — Agence Castellane ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -1354,9 +1432,9 @@ const FRAUDE={
  missing(){const m=letterMissing();if(!clean1(d.ops))m.unshift('opérations contestées');if(String(d.last4||'').replace(/D/g,'').length>4)m.unshift('n’indiquez que les 4 derniers chiffres de la carte (étape 3)');if(!d.opp)m.push('date de l’opposition');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'messagerie ou mail de votre conseiller',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> déposez la lettre dans la messagerie sécurisée de votre banque ou de votre appli (en joignant le PDF) <b>et</b> envoyez-la en <b>lettre recommandée avec accusé de réception</b> à votre agence. Gardez les preuves.</p></div>`,
+ recapAfter:()=>voie()!=='ar'?noteSansAR('Déposez aussi la lettre dans la messagerie sécurisée de votre banque, en joignant le PDF.'):`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> déposez la lettre dans la messagerie sécurisée de votre banque ou de votre appli (en joignant le PDF) <b>et</b> envoyez-la en <b>lettre recommandée avec accusé de réception</b> à votre agence. Gardez les preuves.</p></div>`,
  fname:()=>`Contestation_paiement_${d.le||today}.pdf`,
- mail(){return {to:clean1(d.mailto),subj:fraudeObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma contestation d’opérations non autorisées sur ma carte bancaire, avec les justificatifs. Elle vous est également adressée par courrier recommandé avec accusé de réception.\n\n${fullName()}`}},
+ mail(){return {to:clean1(d.mailto),subj:fraudeObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma contestation d’opérations non autorisées sur ma carte bancaire, avec les justificatifs${aussiCourrier()}.\n\n${fullName()}`}},
  build(){return letterPDF({objet:fraudeObjet(),paras:fraudeParas(),pj:myPh().length?'Pièces jointes : relevé des opérations et justificatifs.':'',ph:myPh(),annexTitle:'Pièces jointes'})}
 };
 
@@ -1479,6 +1557,7 @@ const RECOURS={
   {t:'Justificatifs',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Justificatifs',phCount()]],fields:[]},
   {t:'Vous',fields:SENDER()},
   {t:'Le destinataire',pre:()=>`<div class="note"><p>Recopiez l’adresse indiquée sur la décision${hasCRA()&&d.rdem==='contest'?', en précisant « Commission de recours amiable »':''}.</p></div>`,fields:RECIP('de l’organisme','Ex. : « CAF des Bouches-du-Rhône — Commission de recours amiable ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -1487,7 +1566,7 @@ const RECOURS={
  missing(){const m=letterMissing();if(!clean1(d.ident))m.unshift('votre identifiant');if(!d.notif)m.unshift('date de la décision');if(!clean1(d.motifs)&&d.rdem==='contest')m.unshift('vos arguments');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'adresse indiquée sur la décision',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> par <b>lettre recommandée avec accusé de réception</b> à l’adresse indiquée sur la décision, ou par votre espace en ligne (rubrique réclamation), en joignant ce PDF. Gardez une copie et la preuve d’envoi.</p></div>`,
+ recapAfter:()=>voie()!=='ar'?noteSansAR('Vous pouvez aussi déposer le PDF dans votre espace en ligne (rubrique réclamation).'):`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> par <b>lettre recommandée avec accusé de réception</b> à l’adresse indiquée sur la décision, ou par votre espace en ligne (rubrique réclamation), en joignant ce PDF. Gardez une copie et la preuve d’envoi.</p></div>`,
  fname:()=>`${d.rdem==='contest'?'Recours':'Demande_remise'}_${(d.org||'organisme').toUpperCase()}_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:recoursObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ${d.rdem==='contest'?'mon recours':'ma demande'}, avec les justificatifs.\n\n${fullName()}`}},
  build(){return letterPDF({objet:recoursObjet(),paras:recoursParas(),pj:'Pièces jointes : copie de la décision et justificatifs.',ph:myPh(),annexTitle:'Pièces jointes'})}
@@ -1536,6 +1615,7 @@ const CONFORMITE={
   {t:'Justificatifs',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Justificatifs',phCount()]],fields:[]},
   {t:'Vous',fields:SENDER()},
   {t:'Le vendeur',fields:RECIP('du vendeur (magasin ou site)','Exemple : « Darty — Service clients ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -1573,6 +1653,7 @@ function sepaParas(){
  }
  return L;
 }
+const sepaAutre=()=>sepaBanque()?'Envoyez aussi la lettre de révocation au créancier : changez le destinataire à l’étape 2.':'Envoyez aussi une lettre à votre banque : changez le destinataire à l’étape 2.';
 const sepaObjet=()=>sepaBanque()?`Opposition aux prélèvements de ${clean1(d.creancier)||'…'}${clean1(d.rum)?' — mandat '+clean1(d.rum):''}`:`Révocation du mandat de prélèvement SEPA${clean1(d.rum)?' n° '+clean1(d.rum):''}`;
 const SEPA={
  key:'attest_sepa_v1',title:'Arrêter un prélèvement',sub:'Révoquer un mandat SEPA, demander le remboursement',
@@ -1596,6 +1677,7 @@ const SEPA={
    post:()=>`<div id="sinfo">${sepaInfo()}</div>`,live:['pdate'],liveFn:()=>{const c=$('#sinfo');if(c)c.innerHTML=sepaInfo()}},
   {t:'Vous',fields:SENDER()},
   {t:'Le destinataire',pre:()=>`<div class="note"><p>${sepaBanque()?'Indiquez votre <b>banque</b> (votre agence).':'Indiquez le <b>créancier</b> (service clients ou service prélèvements).'}</p></div>`,fields:RECIP('de la banque ou du créancier','Exemple : « Banque du Sud — Agence Castellane » ou « Club Forme — Service clients ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -1604,7 +1686,7 @@ const SEPA={
  missing(){const m=letterMissing();if(!clean1(d.creancier))m.unshift('nom du créancier');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'votre banque ou le créancier',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p>Envoyez cette lettre en <b>recommandé avec accusé de réception</b> (ou par la messagerie de votre banque). ${sepaBanque()?'Envoyez aussi la lettre de révocation au créancier : changez le destinataire à l’étape 2.':'Envoyez aussi une lettre à votre banque : changez le destinataire à l’étape 2.'}</p></div>`,
+ recapAfter:()=>voie()!=='ar'?noteSansAR(sepaAutre()):`<div class="note" style="margin-top:16px"><p>Envoyez cette lettre en <b>recommandé avec accusé de réception</b> (ou par la messagerie de votre banque). ${sepaAutre()}</p></div>`,
  fname:()=>`${sepaBanque()?'Opposition_prelevement':'Revocation_mandat_SEPA'}_${fnPart(d.creancier)||'creancier'}_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:sepaObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma lettre concernant le mandat de prélèvement SEPA au profit de ${clean1(d.creancier)||'…'}.\n\n${fullName()}`}},
  build(){return letterPDF({objet:sepaObjet(),paras:sepaParas()})}
@@ -1685,6 +1767,7 @@ const INSALUBRE={
   {t:'Photos',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Photos',phCount()]],fields:[]},
   {t:'Vous',fields:SENDER()},
   {t:'La mairie',pre:()=>`<div class="note"><p>L’appli trouve la mairie du logement dans l’annuaire officiel de l’administration (service-public.fr).</p><button type="button" class="btn pri" id="findmairie" style="width:100%;margin-top:6px">Trouver la mairie du logement</button><div id="mairie-out" style="margin-top:8px"></div></div>`,fields:RECIP('du service (mairie)','Rempli automatiquement par la recherche ; vous pouvez le modifier.')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre signalement',recap:1,fields:[]}
  ],
@@ -1693,10 +1776,10 @@ const INSALUBRE={
  missing(){const m=letterMissing();if(!clean1(d.logadr))m.unshift('adresse du logement');if(!desordresTxt().length)m.unshift('problèmes constatés');if(!myPh().length)m.push('photos');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais des photos et une description précise rendent le signalement plus efficace.',
  mailHint:'adresse mail de la mairie',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> « Envoyer par mail » ouvre un mail à la mairie avec le PDF et les photos joints${d.mairieSite?` ; si la mairie préfère son formulaire en ligne, utilisez son site (<a href="${esc(d.mairieSite)}" target="_blank" rel="noopener">${esc(d.mairieSite)}</a>) en joignant le PDF`:''}. Vous pouvez aussi l’envoyer en recommandé.</p><p style="font-size:13px;color:var(--mute);margin-top:8px">Vous pouvez aussi faire un signalement sur <a href="${SL_URL}" target="_blank" rel="noopener">Signal Logement</a>, le service en ligne de l’État.</p></div>`,
+ recapAfter:()=>voie()!=='ligne'?lrarNote()+`<div class="note" style="margin-top:16px"><p>Vous pouvez aussi faire un signalement sur <a href="${SL_URL}" target="_blank" rel="noopener">Signal Logement</a>, le service en ligne de l’État.</p></div>`:`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> « Envoyer par mail » ouvre un mail à la mairie avec le PDF et les photos joints${d.mairieSite?` ; si la mairie préfère son formulaire en ligne, utilisez son site (<a href="${esc(d.mairieSite)}" target="_blank" rel="noopener">${esc(d.mairieSite)}</a>) en joignant le PDF`:''}. Vous pouvez aussi l’envoyer en recommandé.</p><p style="font-size:13px;color:var(--mute);margin-top:8px">Vous pouvez aussi faire un signalement sur <a href="${SL_URL}" target="_blank" rel="noopener">Signal Logement</a>, le service en ligne de l’État.</p></div>`,
  fname:()=>`Signalement_logement_${fnPart(d.logville)||'commune'}_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:insalubreObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint le signalement d’un logement insalubre ou indigne situé ${[clean1(d.logadr),clean1(d.logcp),clean1(d.logville)].filter(Boolean).join(' ')}, avec des photos en annexe.\n\nJe reste à votre disposition pour une visite.\n\n${fullName()}${clean1(d.tel)?'\n'+clean1(d.tel):''}`}},
- build(){return letterPDF({objet:insalubreObjet(),paras:insalubreParas(),rec:false,pj:myPh().length?`Pièces jointes : ${myPh().length} photo${myPh().length>1?'s':''} du logement.`:'',ph:myPh(),annexTitle:'Photos du logement'})}
+ build(){return letterPDF({objet:insalubreObjet(),paras:insalubreParas(),pj:myPh().length?`Pièces jointes : ${myPh().length} photo${myPh().length>1?'s':''} du logement.`:'',ph:myPh(),annexTitle:'Photos du logement'})}
 };
 
 /* ================= Document 21 : restitution du dépôt de garantie (locataire → bailleur) ================= */
@@ -1755,6 +1838,7 @@ const DEPOT={
   {t:'Vous, l’ancien locataire',pre:()=>`<div class="note"><p>Indiquez votre <b>nouvelle adresse</b> : c’est là que le bailleur doit vous écrire et vous rendre le dépôt.</p></div>`,fields:SENDER()},
   {t:'Pièces jointes',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Pièces jointes',phCount()]],fields:[]},
   {t:'Le bailleur',fields:RECIP('du propriétaire ou de l’agence','Exemple : « M. Jean DUPONT » ou « Agence Immo Sud ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -1765,7 +1849,7 @@ const DEPOT={
  mailHint:'mail du propriétaire ou de l’agence',
  recapAfter:lrarNote,
  fname:()=>`Restitution_depot_garantie${fnDest()}_${d.le||today}.pdf`,
- mail(){return {to:clean1(d.mailto),subj:depotObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma demande de restitution du dépôt de garantie, qui vous est également adressée par courrier recommandé avec accusé de réception.\n\n${fullName()}`}},
+ mail(){return {to:clean1(d.mailto),subj:depotObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma demande de restitution du dépôt de garantie${aussiCourrier()}.\n\n${fullName()}`}},
  build(){return letterPDF({objet:depotObjet(),paras:depotParas(),pj:myPh().length?'Pièces jointes : états des lieux et relevé d’identité bancaire.':'',ph:myPh(),annexTitle:'Pièces jointes'})}
 };
 
@@ -1773,13 +1857,13 @@ const DEPOT={
 const PREAV=[['1s','1 semaine'],['2s','2 semaines'],['1m','1 mois'],['2m','2 mois'],['3m','3 mois'],['autre','Autre durée'],['nsp','Je ne sais pas']];
 const preavTxt=()=>d.preav==='autre'?clean1(d.preavtxt):d.preav&&d.preav!=='nsp'?(PREAV.find(x=>x[0]===d.preav)||[,''])[1]:'';
 function demCalc(){
- const p=d.preav||'',n=parseInt(p),fin=!d.notif||!n?null:p.endsWith('s')?isoS(new Date(isoD(d.notif).getTime()+7*n*864e5)):addMonths(d.notif,n);
- return {fin};
+ const p=d.preav||'',n=parseInt(p),notif=d.mode==='lrar'?envoiCalc().rec:d.notif||today,fin=!notif||!n?null:p.endsWith('s')?addD(notif,7*n):addMonths(notif,n);
+ return {fin,notif};
 }
 function demInfo(){
  const c=demCalc(),t=preavTxt();
  if(!t)return `<div class="note"><p><b>Durée du préavis :</b> la loi ne la fixe pas. Elle est prévue par votre <b>convention collective</b> (son nom figure sur votre bulletin de paie), sinon par votre <b>contrat de travail</b> ou les usages. En cas de doute, demandez au service du personnel ou à Allô Service Public (39 39).</p></div>`;
- return `<div class="note"><p><b>Préavis : ${esc(t)}</b>, à compter de la ${d.mode==='lrar'?'première présentation de la lettre recommandée':'remise de la lettre'}${d.notif?` (le ${esc(fr(d.notif))})`:''}.${c.fin?` Fin du préavis à titre indicatif : vers le <b>${esc(frLong(c.fin))}</b> (à confirmer avec votre employeur : congés, arrêt maladie ou accord de dispense peuvent la modifier).`:''}</p></div>`;
+ return `<div class="note"><p><b>Préavis : ${esc(t)}</b>, à compter de la ${d.mode==='lrar'?'première présentation de la lettre recommandée':'remise de la lettre'}${c.notif?` (${d.mode==='lrar'?'vers le':'le'} ${esc(fr(c.notif))}${d.mode==='lrar'?', '+DELAI_LP:''})`:''}.${c.fin?` Fin du préavis à titre indicatif : vers le <b>${esc(frLong(c.fin))}</b> (à confirmer avec votre employeur : congés, arrêt maladie ou accord de dispense peuvent la modifier).`:''}</p></div>`;
 }
 const demHead=()=>d.mode==='lrar'?'Lettre recommandée avec accusé de réception':'Lettre remise en main propre contre décharge';
 function demParas(){
@@ -1794,7 +1878,7 @@ function demParas(){
 const demObjet=()=>`Démission${clean1(d.poste)?' — poste de '+clean1(d.poste):''}`;
 const DEMISSION={
  key:'attest_demission_v1',title:'Lettre de démission',sub:'Salarié en CDI : la lettre à l’employeur',
- init:x=>{if(!x.le)x.le=today;if(!x.mode)x.mode='main';if(!x.dispense)x.dispense='non';if(!x.notif)x.notif=today},
+ init:x=>{if(!x.le)x.le=today;if(!x.mode)x.mode='main';if(!x.dispense)x.dispense='non'},
  steps:[
   {t:'Avant de commencer',pre:()=>`<div class="note"><p><b>À quoi sert cette lettre ?</b> Un salarié en <b>CDI</b> qui veut quitter son emploi informe son employeur de sa démission. Aucune forme n’est imposée par la loi, mais un écrit clair évite les litiges : <b>remise en main propre contre décharge</b> ou <b>lettre recommandée avec accusé de réception</b>.</p></div>
  <div class="note warn"><ul>
@@ -1811,10 +1895,11 @@ const DEMISSION={
    post:()=>`<div id="dminfo">${demInfo()}</div>`},
   {t:'Remise de la lettre',fields:[
    {k:'mode',l:'Comment allez-vous la remettre ?',ty:'radio',o:[['main','En main propre, contre décharge'],['lrar','Lettre recommandée avec accusé de réception']]},
-   {k:'notif',l:'Date de remise (ou de présentation prévue)',ty:'date',h:'En recommandé, le préavis part de la première présentation de la lettre : comptez 2 à 3 jours après l’envoi.'},
+   {k:'envoi',l:'Date d’envoi du courrier',ty:'date',def:()=>today,if:x=>x.mode==='lrar',h:'Le jour où vous comptez envoyer la lettre. Le préavis part de sa première présentation, que l’appli estime pour vous.'},
+   {k:'notif',l:'Date de remise en main propre',ty:'date',def:()=>today,if:x=>x.mode!=='lrar'},
    {k:'dispense',l:'Demander à être dispensé du préavis ?',ty:'radio',o:YN,h:'L’employeur peut refuser.'},
    {k:'depart',l:'Date de départ souhaitée',ty:'date',if:x=>x.dispense==='oui',sub:1,h:'Facultatif.'}],
-   post:()=>`<div id="dminfo2">${demInfo()}</div>`,live:['notif','preavtxt'],liveFn:()=>{const c=$('#dminfo2');if(c)c.innerHTML=demInfo()}},
+   post:()=>`<div id="dminfo2">${d.mode==='lrar'&&envAlerte()?`<div class="note">${envAlerte()}</div>`:''}${demInfo()}</div>${d.mode==='lrar'?`<div class="note">${envAnnonce()}</div>`:''}`,live:['notif','envoi','preavtxt'],liveFn:()=>{const c=$('#dminfo2');if(c)c.innerHTML=(d.mode==='lrar'&&envAlerte()?`<div class="note">${envAlerte()}</div>`:'')+demInfo()}},
   {t:'Vous, le salarié',fields:SENDER()},
   {t:'L’employeur',fields:RECIP('de l’employeur (entreprise)','Exemple : « SARL Boulangerie du Port — Service des ressources humaines ».')},
   letterSigStep(),
@@ -1822,10 +1907,10 @@ const DEMISSION={
  ],
  recapSkip:[],recapMore:()=>[],
  recapBefore:()=>demInfo()+letterPreview(demObjet(),demParas()),
- missing(){const m=letterMissing();if(!clean1(d.poste))m.unshift('votre poste');if(!d.notif)m.push('date de remise');return m},
+ missing(){const m=letterMissing();if(!clean1(d.poste))m.unshift('votre poste');if(!demCalc().notif)m.push('date de remise');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de le remettre.',
  mailHint:'mail de l’employeur ou des ressources humaines',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.mode==='lrar'?'<b>Pour avoir une preuve :</b> imprimez le PDF et envoyez-le en <b>lettre recommandée avec accusé de réception</b>. Le mail seul ne prouve pas la date.':'<b>En main propre :</b> imprimez la lettre en deux exemplaires ; faites dater et signer la décharge en bas de page par l’employeur sur votre exemplaire, et gardez-le.'}</p></div>`,
+ recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.mode==='lrar'?'<b>Pour avoir une preuve :</b> envoyez le PDF en <b>lettre recommandée avec accusé de réception</b>, en ligne avec les boutons ci-dessus ou au bureau de poste. Le mail seul ne prouve pas la date.':'<b>En main propre :</b> imprimez la lettre en deux exemplaires ; faites dater et signer la décharge en bas de page par l’employeur sur votre exemplaire, et gardez-le.'}</p></div>`,
  fname:()=>`Lettre_demission${fnDest()}_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:demObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma lettre de démission, qui vous est également ${d.mode==='lrar'?'adressée par courrier recommandé avec accusé de réception':'remise en main propre'}.\n\n${fullName()}`}},
  build(){return letterPDF({objet:demObjet(),head:demHead(),paras:demParas(),after:d.mode==='lrar'?[]:['Reçu en main propre le ____ / ____ / ________','Signature de l’employeur :']})}
@@ -1877,6 +1962,7 @@ const FRAIS={
   {t:'Justificatifs',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Justificatifs',phCount()]],fields:[]},
   {t:'Vous',fields:SENDER()},
   {t:'Votre banque',fields:RECIP('de la banque et de l’agence','Exemple : « Banque du Sud — Agence Castellane ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -1885,7 +1971,7 @@ const FRAIS={
  missing(){const m=letterMissing();if(!fraisLines().length&&!isFinite(num(d.ftotal)))m.unshift('frais contestés ou montant');if(!(d.fmot||[]).length)m.unshift('motif de la contestation');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'messagerie ou mail de votre conseiller',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> déposez le PDF dans la messagerie sécurisée de votre banque <b>ou</b> envoyez-le en <b>lettre recommandée avec accusé de réception</b> à votre agence, et gardez la preuve : le délai de 2 mois avant le médiateur part de cette réclamation écrite.</p></div>`,
+ recapAfter:()=>voie()==='simple'?noteSansAR('Le délai de 2 mois avant le médiateur part de cette réclamation écrite : gardez une preuve de sa date.'):`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> déposez le PDF dans la messagerie sécurisée de votre banque <b>ou</b> envoyez-le en <b>lettre recommandée avec accusé de réception</b> à votre agence, et gardez la preuve : le délai de 2 mois avant le médiateur part de cette réclamation écrite.</p></div>`,
  fname:()=>`Reclamation_frais_bancaires${fnDest()}_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:fraisObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma réclamation concernant des frais prélevés sur mon compte, avec les justificatifs.\n\n${fullName()}`}},
  build(){return letterPDF({objet:fraisObjet(),paras:fraisParas(),pj:myPh().length?'Pièces jointes : relevés de compte.':'',ph:myPh(),annexTitle:'Pièces jointes'})}
@@ -1950,6 +2036,7 @@ const ECHEANCIER={
   {t:'Justificatifs',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Justificatifs',phCount()]],fields:[]},
   {t:'Vous',fields:SENDER()},
   {t:'Le créancier',fields:RECIP('du créancier','Exemple : « Service des impôts des particuliers de Marseille », « EDF », « CHU de Bordeaux ».')},
+  envoiStep(),
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
  ],
@@ -1958,10 +2045,10 @@ const ECHEANCIER={
  missing(){const m=letterMissing();if(!isFinite(num(d.emontant)))m.unshift('montant dû');if(!echCalc().ok)m.push('proposition de mensualités');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'mail ou messagerie du créancier',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> ${d.ecre==='impots'?'déposez le PDF dans la <b>messagerie sécurisée</b> de votre espace particulier sur impots.gouv.fr (rubrique paiement), ou envoyez-le au service indiqué sur votre avis.':'utilisez l’adresse ou la messagerie indiquée sur la facture, ou envoyez la lettre en <b>recommandé avec accusé de réception</b> pour garder une preuve.'} Conservez une copie.</p></div>`,
+ recapAfter:()=>voie()==='simple'?noteSansAR():`<div class="note" style="margin-top:16px"><p><b>Pour l’envoyer :</b> ${d.ecre==='impots'?'déposez le PDF dans la <b>messagerie sécurisée</b> de votre espace particulier sur impots.gouv.fr (rubrique paiement), ou envoyez-le au service indiqué sur votre avis.':'utilisez l’adresse ou la messagerie indiquée sur la facture, ou envoyez la lettre en <b>recommandé avec accusé de réception</b> pour garder une preuve.'} Conservez une copie.</p></div>`,
  fname:()=>`Demande_delai_paiement${fnDest()}_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:echObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma demande de délai de paiement, avec une proposition d’échéancier et mes justificatifs.\n\n${fullName()}`}},
- build(){return letterPDF({objet:echObjet(),paras:echParas(),rec:false,pj:myPh().length?'Pièces jointes : facture ou avis et justificatifs de ma situation.':'',ph:myPh(),annexTitle:'Pièces jointes'})}
+ build(){return letterPDF({objet:echObjet(),paras:echParas(),pj:myPh().length?'Pièces jointes : facture ou avis et justificatifs de ma situation.':'',ph:myPh(),annexTitle:'Pièces jointes'})}
 };
 
 /* ================= Document : autorisation de sortie du territoire (Cerfa 15646*01) ================= */
@@ -2711,12 +2798,12 @@ ${L.map((r,i)=>`<button type="button" class="btn" data-agenda="${i}" style="widt
 /* Dates à rappeler pour le document ouvert (calculs déjà faits par chaque document) */
 const addD=(iso,n)=>{const t=isoD(iso);return t?isoS(new Date(t.getTime()+n*864e5)):null};
 function reminders(){
- const id=view,L=[],sent=d.le||today,R=(t,date,desc)=>{if(date)L.push({t,date,desc})};
+ const id=view,L=[],sent=d.envoi||today,achem=voie()==='ligne'?'':'acheminement compris',verif=voie()==='ar'?'vérifiez la date sur l’accusé de réception':'',R=(t,date,desc)=>{if(date)L.push({t,date,desc})};
  try{
- if(id==='demeure'){const n=+(d.delai||15);R('Mise en demeure : fin du délai laissé',addD(sent,n+3),`Fin du délai de ${n} jours laissé à ${clean1(d.dnom)||'votre destinataire'} (environ 3 jours d’acheminement compris). Sans réponse : relancez, puis conciliateur de justice ou tribunal.`)}
- if(id==='travaux'){const n=+(d.delai||15);R('Demande de travaux : fin du délai',addD(sent,n+3),`Fin du délai laissé au propriétaire (${n} jours, acheminement compris). Sans réponse : relancez, puis ADIL ou commission départementale de conciliation.`)}
+ if(id==='demeure'){const n=+(d.delai||15);R('Mise en demeure : fin du délai laissé',addD(envoiCalc().rec,n),`Fin estimée du délai de ${n} jours laissé à ${clean1(d.dnom)||'votre destinataire'}${achem?` (${[achem,verif].filter(Boolean).join(' ; ')})`:''}. Sans réponse : relancez, puis conciliateur de justice ou tribunal.`)}
+ if(id==='travaux'){const n=+(d.delai||30);R('Demande de travaux : fin du délai',addD(envoiCalc().rec,n),`Fin estimée du délai laissé au propriétaire (${[n+' jours',achem].filter(Boolean).join(', ')}). Sans réponse : relancez, puis ADIL ou commission départementale de conciliation.`)}
  if(id==='retract'){const i=retractInfo();if(i.fin&&!i.late)R('Dernier jour pour se rétracter',i.fin,'La lettre de rétractation doit être envoyée au plus tard ce jour-là.')}
- if(id==='preavis'&&d.recep)R('Fin du préavis : remise des clés',preavisCalc().fin,'Fin du préavis de départ du logement : prévoyez l’état des lieux de sortie et la remise des clés.');
+ if(id==='preavis')R('Fin du préavis : remise des clés',preavisCalc().fin,(d.mode==='lrar'&&!d.recu?'Date estimée, à vérifier avec l’accusé de réception. ':'')+'Fin du préavis de départ du logement : prévoyez l’état des lieux de sortie et la remise des clés.');
  if(id==='depot'&&d.cles)R('Dépôt de garantie : date limite de restitution',depotCalc().lim,'Le bailleur doit avoir rendu le dépôt de garantie. Sinon : relance, puis conciliateur de justice ou commission départementale de conciliation.');
  if(id==='demission')R('Fin du préavis de démission (indicative)',demCalc().fin,'Date indicative de fin du préavis : à confirmer avec votre employeur.');
  if(id==='fps')R('Dernier jour pour contester le FPS',fpsFin(),'Le recours administratif préalable (RAPO) doit être envoyé à la commune ou à la société indiquée sur l’avis de paiement.');
@@ -2730,10 +2817,13 @@ function reminders(){
 
 /* ================= Moteur d'écrans ================= */
 let view='home',doc=null,d={},cur=0,stepTop=-1;
+/* Les dates proposées par défaut (f.def) suivent le jour tant que rien n'est produit ; au premier PDF ou mail, elles sont enregistrées */
+const figeDates=()=>{let n=0;for(const f of doc.steps.flatMap(s=>s.fields))if(f.def&&!d[f.k]&&(!f.if||f.if(d))){d[f.k]=f.def();n++}if(n)save()};
+const initDoc=()=>{doc.init(d);if(COURRIER[view]&&!d.voie)d.voie=COURRIER[view]};
 function open(id){
  view=id;doc=DOCS[id];Stats.screen(id);Stats.ev('ouvrir_document',{document:id});
  try{d=JSON.parse(localStorage.getItem(doc.key)||'{}')}catch(e){d={}}
- doc.init(d);cur=Math.min(+(d._step||0),doc.steps.length-1);stepTop=-1;
+ initDoc();cur=Math.min(+(d._step||0),doc.steps.length-1);stepTop=-1;
 }
 function quota(on){let q=document.getElementById('quota');if(!on){if(q)q.remove();return}
  if(!q){q=document.createElement('div');q.id='quota';q.setAttribute('role','alert');document.body.appendChild(q)}
@@ -2747,7 +2837,7 @@ const sigHTML=hint=>`<div class="f"><span class="lab">Votre signature</span><can
 function fieldHTML(f){
  if(f.row){if(f.if&&!f.if(d))return '';return `<div class="row">${f.row.map(fieldHTML).join('')}</div>`}
  if(f.if&&!f.if(d))return '';
- const id='f_'+f.k,v=d[f.k];let inner='';
+ const id='f_'+f.k,v=d[f.k]||(f.def?f.def():d[f.k]);let inner='';
  if(f.ty==='area')inner=`<textarea id="${id}" data-k="${f.k}"${f.big?' class="big"':''}>${esc(v)}</textarea>`;
  else if(f.ty==='check')inner=`<div class="opts" role="group">${f.o.map(([val,lab])=>`<label class="opt"><input type="checkbox" name="${f.k}" value="${val}" data-k="${f.k}" data-ty="check" ${Array.isArray(v)&&v.includes(val)?'checked':''}><span>${lab}</span></label>`).join('')}</div>`;
  else if(f.ty==='radio')inner=`<div class="opts" role="group">${f.o.map(([val,lab])=>`<label class="opt"><input type="radio" name="${f.k}" value="${val}" data-k="${f.k}" data-ty="radio" ${v===val?'checked':''}><span>${lab}</span></label>`).join('')}</div>`;
@@ -2816,7 +2906,7 @@ function keepScroll(){const y=window.scrollY;render();window.scrollTo({top:y})}
 function recapHTML(){
  const S=doc.steps;
  const FLAT=S.flatMap((s,i)=>s.fields.flatMap(f=>(f.row||[f]).map(x=>({...x,if:x.if||f.if}))).map(f=>({...f,step:i})));
- const show=f=>{const v=d[f.k];if(v==null||v===''||(Array.isArray(v)&&!v.length))return null;if(f.o)return [].concat(v).map(x=>(f.o.find(o=>o[0]===x)||[,x])[1]).join(', ');if(f.ty==='date')return fr(v);return v};
+ const show=f=>{const v=d[f.k]||(f.def?f.def():d[f.k]);if(v==null||v===''||(Array.isArray(v)&&!v.length))return null;if(f.o)return [].concat(v).map(x=>(f.o.find(o=>o[0]===x)||[,x])[1]).join(', ');if(f.ty==='date')return fr(v);return v};
  const groups=S.map((s,i)=>{if(s.recap||!s.fields.length&&!s.recapRows)return '';
   const rows=FLAT.filter(f=>f.step===i&&(!f.if||f.if(d))&&!doc.recapSkip.includes(f.k)).map(f=>[f.l,show(f)]).filter(r=>r[1]).concat(doc.recapMore(i),s.recapRows?s.recapRows():[]);
   return `<section><h3>${esc(s.t)}<button type="button" class="link" data-go="${i}">Modifier</button></h3>${rows.length?`<dl>${rows.map(r=>`<dt>${esc(r[0].length>70?r[0].slice(0,60)+'…':r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:'<small style="color:var(--mute)">Non renseigné</small>'}</section>`}).join('');
@@ -2850,7 +2940,7 @@ $('#home').onclick=goHome;
 $('#prev').onclick=()=>{if(cur>0){cur--;render()}else goHome()};
 $('#next').onclick=()=>{
  if(cur===doc.steps.length-1){const ok=$('#out');ok.innerHTML=`<div class="msg">${doc.resetMsg?esc(doc.resetMsg):`Effacer toutes les réponses${doc.maxPh?', les signatures et les photos':' et les signatures'}, et commencer un nouveau document ?`} <button type="button" class="link" id="reset">Oui, effacer</button></div>`;
-  $('#reset').onclick=()=>{const del=doc.onReset?doc.onReset():myPh(),ids=new Set(del.map(p=>p.id));for(const p of del){if(purls.has(p.id)){URL.revokeObjectURL(purls.get(p.id));purls.delete(p.id)}IDB.del(p.id).catch(()=>{})}photos=photos.filter(p=>!ids.has(p.id));d={};doc.init(d);save();cur=0;stepTop=-1;render()};ok.scrollIntoView({behavior:'smooth'});return}
+  $('#reset').onclick=()=>{const del=doc.onReset?doc.onReset():myPh(),ids=new Set(del.map(p=>p.id));for(const p of del){if(purls.has(p.id)){URL.revokeObjectURL(purls.get(p.id));purls.delete(p.id)}IDB.del(p.id).catch(()=>{})}photos=photos.filter(p=>!ids.has(p.id));d={};initDoc();save();cur=0;stepTop=-1;render()};ok.scrollIntoView({behavior:'smooth'});return}
  cur++;render()};
 
 /* ================= Écriture au doigt ================= */
@@ -2904,11 +2994,11 @@ async function saveBytes(bytes,model){
 function bindRecap(){
  Agenda.bind(reminders());
  const out=$('#out'),say=(t,err)=>out.innerHTML=`<div class="msg${err?' err':''}">${t}</div>`;
- const busy=async(b,model,fn)=>{const lab=b.textContent;b.disabled=true;b.textContent='Un instant…';try{await Ads.gate()}catch(e){}b.textContent='Génération…';try{await fn(await doc.build(model));Stats.ev('document_pdf',{document:view,mode:{dl:'telecharger',model:'modele',mail:'mail','lrar-dl':'recommande'}[b.id]||b.id})}catch(e){if(cancelled(e))say('Envoi annulé.');else say('Impossible de terminer : '+esc(e&&e.message||e),1)}b.disabled=false;b.textContent=lab};
+ const busy=async(b,model,fn)=>{const lab=b.textContent;b.disabled=true;b.textContent='Un instant…';try{await Ads.gate()}catch(e){}b.textContent='Génération…';if(!model)figeDates();try{await fn(await doc.build(model));Stats.ev('document_pdf',{document:view,mode:{dl:'telecharger',model:'modele',mail:'mail','lrar-dl':'recommande'}[b.id]||b.id})}catch(e){if(cancelled(e))say('Envoi annulé.');else say('Impossible de terminer : '+esc(e&&e.message||e),1)}b.disabled=false;b.textContent=lab};
  $('#dl').onclick=e=>busy(e.currentTarget,false,async b=>say(await saveBytes(b,false)));
  const mb=$('#model');if(mb)mb.onclick=e=>busy(e.currentTarget,true,async b=>say(await saveBytes(b,true)+' Imprimez aussi le Cerfa vierge (service-public.fr) et recopiez-y le texte à la main.'));
  $('#mail').onclick=e=>busy(e.currentTarget,false,async b=>say(await sendMail(b,doc.mail(),'Envoyer le document')));
- const ld=$('#lrar-dl');if(ld)ld.onclick=e=>busy(e.currentTarget,false,async b=>say(await saveBytes(b,false)+' Ouvrez ensuite La Poste ou Merci Facteur et joignez ce PDF.'));
+ const ld=$('#lrar-dl');if(ld)ld.onclick=e=>busy(e.currentTarget,false,async b=>say(await saveBytes(b,false)+' Ouvrez ensuite le service choisi ci-dessus et joignez ce PDF.'));
  const lc=$('#lrar-copy');if(lc)lc.onclick=async()=>{const t=lrarAddr();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){try{const r=document.createRange();r.selectNodeContents($('#lrar-addr'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);ok=document.execCommand('copy')}catch(x){}}lc.textContent=ok?'✓ Adresse copiée':'Sélectionnez l’adresse et copiez-la';setTimeout(()=>lc.textContent='Copier l’adresse du destinataire',2500)};
 }
 
