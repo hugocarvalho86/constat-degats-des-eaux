@@ -685,7 +685,7 @@ const recipLines=()=>[d.dnom,d.dadr,[d.dcp,d.dville].filter(Boolean).join(' ')];
 /* Envoi en recommandé avec AR par un service en ligne (l'utilisateur paie sur le site du service ; Vitfix n'encaisse rien) */
 const LRAR_LINKS=[['La Poste','https://www.laposte.fr/envoi-courrier-en-ligne','laposte.fr'],['Merci Facteur','https://www.merci-facteur.com/lettres/lrar/lettre-recommandee.php','merci-facteur.com']];
 const lrarAddr=()=>recipLines().map(clean1).filter(Boolean).join('\n');
-const lrarBlock=()=>{const a=lrarAddr();return `<div class="note lrar" style="margin-top:16px"><p><b>📮 Envoyer en recommandé avec AR, sans vous déplacer</b></p>
+const lrarBlock=()=>{if(view==='preavis'&&d.mode!=='lrar')return '';const a=lrarAddr();return `<div class="note lrar" style="margin-top:16px"><p><b>📮 Envoyer en recommandé avec AR, sans vous déplacer</b></p>
 <p>Un service en ligne imprime votre lettre, la poste en <b>recommandé avec accusé de réception</b> et vous renvoie la preuve de dépôt puis l’accusé de réception. Comptez environ 7 à 9 € pour une lettre d’une page, à payer sur leur site.</p>
 <ol style="margin:6px 0 8px;padding-left:20px"><li>Enregistrez le PDF de votre lettre.</li><li>Ouvrez un service ci-dessous et envoyez-y le PDF.</li><li>Indiquez l’adresse du destinataire${a?' (à copier ci-dessous)':''}.</li></ol>
 ${a?`<pre id="lrar-addr" style="white-space:pre-wrap;font:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px">${esc(a)}</pre><button type="button" class="btn" id="lrar-copy" style="width:100%;margin-bottom:8px">Copier l’adresse du destinataire</button>`:''}
@@ -954,8 +954,8 @@ const VOL={
 
 /* ================= Document 9 : préavis de départ du locataire ================= */
 const addMonths=(iso,n)=>{const t=isoD(iso);if(!t)return null;const y=t.getUTCFullYear(),m=t.getUTCMonth()+n,dd=t.getUTCDate();const last=new Date(Date.UTC(y,m+1,0)).getUTCDate();return isoS(new Date(Date.UTC(y,m,Math.min(dd,last))))};
-const MOTIFS=[['aucun','Pas de motif particulier'],['zone','Logement en zone tendue'],['mutation','Mutation professionnelle'],['perte','Perte d’emploi'],['nouvel','Nouvel emploi après une perte d’emploi'],['premier','Premier emploi'],['sante','État de santé justifiant un changement de domicile'],['rsa','Bénéficiaire du RSA ou de l’AAH'],['social','Attribution d’un logement social']];
-const MOTIF_TXT={zone:'le logement étant situé dans une zone d’urbanisation où il existe un déséquilibre marqué entre l’offre et la demande de logements (« zone tendue »)',mutation:'en raison de ma mutation professionnelle',perte:'en raison de la perte de mon emploi',nouvel:'en raison de l’obtention d’un nouvel emploi consécutif à une perte d’emploi',premier:'en raison de l’obtention de mon premier emploi',sante:'mon état de santé justifiant un changement de domicile',rsa:'étant bénéficiaire du revenu de solidarité active (ou de l’allocation aux adultes handicapés)',social:'en raison de l’attribution d’un logement social'};
+const MOTIFS=[['aucun','Pas de motif particulier'],['zone','Logement en zone tendue'],['mutation','Mutation professionnelle'],['perte','Perte d’emploi'],['nouvel','Nouvel emploi après une perte d’emploi'],['premier','Premier emploi'],['sante','État de santé justifiant un changement de domicile'],['rsa','Bénéficiaire du RSA ou de l’AAH'],['social','Attribution d’un logement social'],['violences','Violences dans le couple ou sur un enfant (ordonnance de protection, poursuites ou condamnation)']];
+const MOTIF_TXT={zone:'le logement étant situé dans une zone d’urbanisation où il existe un déséquilibre marqué entre l’offre et la demande de logements (« zone tendue », décret n° 2013-392 du 10 mai 2013)',mutation:'en raison de ma mutation professionnelle',perte:'en raison de la perte de mon emploi',nouvel:'en raison de l’obtention d’un nouvel emploi consécutif à une perte d’emploi',premier:'en raison de l’obtention de mon premier emploi',sante:'mon état de santé justifiant un changement de domicile',rsa:'étant bénéficiaire du revenu de solidarité active (ou de l’allocation aux adultes handicapés)',social:'en raison de l’attribution d’un logement social',violences:'au titre du 3° bis du I de cet article (violences au sein du couple ou sur un enfant)'};
 const ZT_URL='https://www.service-public.gouv.fr/simulateur/calcul/zones-tendues';
 function preavisCalc(){
  const meuble=d.meuble==='oui',motif=meuble?'aucun':(d.motif||'aucun');
@@ -964,7 +964,7 @@ function preavisCalc(){
 }
 function preavisInfo(){
  const c=preavisCalc();
- return `<div class="note"><p><b>Votre préavis : ${c.mois} mois</b>${c.meuble?' (logement meublé)':c.motif!=='aucun'?' (préavis réduit)':' (logement vide, sans motif de réduction)'}.</p>${c.fin?`<p>Si votre propriétaire reçoit la lettre le ${esc(fr(d.recep))}, le préavis se termine le <b>${esc(frLong(c.fin))}</b> à minuit. Vous payez le loyer jusqu’à cette date (sauf si un nouveau locataire arrive plus tôt avec l’accord du propriétaire).</p>`:''}${c.justif?'<p><b>Joignez un justificatif</b> de votre situation (étape 5), sinon le préavis redevient de 3 mois.</p>':''}</div>`;
+ return `<div class="note"><p><b>Votre préavis : ${c.mois} mois</b>${c.meuble?' (logement meublé)':c.motif!=='aucun'?' (préavis réduit)':' (logement vide, sans motif de réduction)'}.</p>${c.fin?`<p>${d.mode==='cdj'?'Si le congé est signifié':'Si votre propriétaire reçoit la lettre'} le ${esc(fr(d.recep))}, le préavis se termine le <b>${esc(frLong(c.fin))}</b> à minuit. Vous payez le loyer jusqu’à cette date (sauf si un nouveau locataire arrive plus tôt avec l’accord du propriétaire).</p>`:''}${c.justif?'<p><b>Joignez un justificatif</b> de votre situation (étape 5), sinon le préavis redevient de 3 mois.</p>':''}${c.motif==='violences'?'<p>Il faut une ordonnance de protection, ou un document prouvant que votre conjoint, partenaire de Pacs ou concubin fait l’objet de poursuites, d’une mesure alternative aux poursuites ou d’une condamnation. <b>Une plainte seule ne suffit pas.</b></p><p>Si vous avez signé le bail à deux, choisissez le recommandé avec accusé de réception : sous conditions, il peut aussi mettre fin à votre solidarité pour les loyers à venir (article 8-2 de la loi du 6 juillet 1989).</p>':''}</div>`;
 }
 const preavisHead=()=>d.mode==='main'?'Lettre remise en main propre contre émargement':d.mode==='cdj'?'Congé signifié par commissaire de justice':'Lettre recommandée avec accusé de réception';
 function preavisParas(){
@@ -973,19 +973,19 @@ function preavisParas(){
  if(c.meuble)L.push(`S’agissant d’un logement meublé, le délai de préavis est d’un mois (article 25-8 de la loi n° 89-462 du 6 juillet 1989).`);
  else if(c.motif!=='aucun')L.push(`Conformément à l’article 15 de la loi n° 89-462 du 6 juillet 1989, mon délai de préavis est réduit à un mois, ${MOTIF_TXT[c.motif]}.${c.justif?' Vous trouverez ci-joint le justificatif correspondant.':''}`);
  else L.push(`Conformément à l’article 15 de la loi n° 89-462 du 6 juillet 1989, le délai de préavis est de trois mois.`);
- L.push(`Ce délai court à compter de la réception de la présente lettre${c.fin?` ; il prendra donc fin le ${fr(c.fin)} si vous la recevez le ${fr(d.recep)}`:''}.`);
+ L.push(d.mode==='cdj'?`Ce délai court à compter de la signification du présent congé${c.fin?` ; il prendra donc fin le ${fr(c.fin)} si elle a lieu le ${fr(d.recep)}`:''}.`:`Ce délai court à compter de la réception de la présente lettre${c.fin?` ; il prendra donc fin le ${fr(c.fin)} si vous la recevez le ${fr(d.recep)}`:''}.`);
  L.push(`Je vous propose de convenir ensemble de la date de l’état des lieux de sortie et de la remise des clés. Je vous remercie de me restituer le dépôt de garantie dans les délais prévus par l’article 22 de la même loi${clean1(d.newadr)?`, à ma nouvelle adresse : ${clean1(d.newadr)}`:''}.`);
  return L;
 }
 const PREAVIS={
  key:'attest_preavis_v1',title:'Préavis de départ',sub:'Le locataire donne congé de son logement',
  init:x=>{if(!x.le)x.le=today;if(!x.meuble)x.meuble='non';if(!x.motif)x.motif='aucun';if(!x.mode)x.mode='lrar';if(!x.recep)x.recep=isoS(new Date(isoD(today).getTime()+3*864e5))},
- maxPh:3,phLabels:[],phIntro:()=>`<p>Pour un préavis réduit, joignez le <b>justificatif</b> de votre situation : attestation de l’employeur, lettre de licenciement, attestation Pôle emploi / France Travail, certificat médical, attestation CAF (RSA, AAH), attribution du logement social…</p><p>Les photos sont ajoutées à la fin du PDF (3 au maximum). Pour une zone tendue, aucun justificatif n’est demandé.</p>`,
+ maxPh:3,phLabels:[],phIntro:()=>`<p>Pour un préavis réduit, joignez le <b>justificatif</b> de votre situation : attestation de l’employeur, lettre de licenciement, attestation Pôle emploi / France Travail, certificat médical, attestation CAF (RSA, AAH), attribution du logement social, ordonnance de protection, document prouvant les poursuites ou la condamnation…</p><p>Les photos sont ajoutées à la fin du PDF (3 au maximum). Pour une zone tendue, aucun justificatif n’est demandé.</p>`,
  phBtn:n=>n?'Ajouter une autre page':'Photographier le justificatif',
  steps:[
   {t:'Avant de commencer',pre:()=>`<div class="note"><p><b>À quoi sert cette lettre ?</b> Le locataire qui veut quitter son logement doit donner congé à son propriétaire (ou à l’agence) en respectant un délai de <b>préavis</b>.</p></div>
  <div class="note warn"><ul>
-  <li>Logement vide : <b>3 mois</b>, réduits à <b>1 mois</b> en zone tendue ou dans certains cas (mutation, perte d’emploi, nouvel emploi après une perte d’emploi, premier emploi, état de santé, RSA ou AAH, logement social). Logement meublé : <b>1 mois</b>.</li>
+  <li>Logement vide : <b>3 mois</b>, réduits à <b>1 mois</b> en zone tendue ou dans certains cas (mutation, perte d’emploi, nouvel emploi après une perte d’emploi, premier emploi, état de santé, RSA ou AAH, logement social, violences dans le couple ou sur un enfant). Logement meublé : <b>1 mois</b>.</li>
   <li>Le préavis court à partir de la <b>réception</b> de la lettre par le propriétaire : lettre recommandée avec accusé de réception, acte de commissaire de justice, ou remise en main propre contre émargement.</li>
   <li>Si plusieurs locataires ont signé le bail, chacun doit en principe donner congé.</li></ul></div>`,fields:[]},
   {t:'Votre logement',fields:[
@@ -996,11 +996,11 @@ const PREAVIS={
    post:()=>`<div id="pinfo">${preavisInfo()}</div>`},
   {t:'Envoi de la lettre',fields:[
    {k:'mode',l:'Comment allez-vous la remettre ?',ty:'radio',o:[['lrar','Lettre recommandée avec accusé de réception'],['main','En main propre, contre signature'],['cdj','Par commissaire de justice']]},
-   {k:'recep',l:'Date à laquelle le propriétaire la recevra (prévue)',ty:'date',h:'En recommandé, c’est le jour où le propriétaire reçoit vraiment la lettre, pas celui de l’avis de passage. Comptez une marge, puis refaites le calcul avec la date de l’avis de réception. En main propre, c’est la date de remise.'},
+   {k:'recep',l:'Date de réception, de remise ou de signification (prévue)',ty:'date',h:'En recommandé, c’est le jour où le propriétaire reçoit vraiment la lettre, pas celui de l’avis de passage. Comptez une marge, puis refaites le calcul avec la date de l’avis de réception. En main propre, c’est la date de remise. Par commissaire de justice, c’est la date de la signification.'},
    {k:'newadr',l:'Votre future adresse',ty:'text',h:'Facultatif : pour la restitution du dépôt de garantie.'}],
    post:()=>`<div id="pinfo2">${preavisInfo()}</div>`,live:['recep'],liveFn:()=>{const c=$('#pinfo2');if(c)c.innerHTML=preavisInfo()}},
   {t:'Vous, le locataire',fields:SENDER()},
-  {t:'Justificatif',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Justificatif',phCount()]],fields:[]},
+  {t:'Justificatif',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Justificatif',phCount()+(myPh().length&&!preavisCalc().justif?', non jointe au PDF (inutile dans votre cas)':'')]],fields:[]},
   {t:'Le propriétaire',fields:RECIP('du propriétaire ou de l’agence','Exemple : « M. Jean DUPONT » ou « Agence Immo Sud ».')},
   letterSigStep(),
   {t:'Votre lettre',recap:1,fields:[]}
@@ -1010,10 +1010,10 @@ const PREAVIS={
  missing(){const m=letterMissing(),c=preavisCalc();if(!clean1(d.logadr))m.unshift('adresse du logement');if(c.justif&&!myPh().length)m.push('justificatif');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'mail du propriétaire ou de l’agence',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.mode==='main'?'<b>En main propre :</b> imprimez la lettre en deux exemplaires et faites signer et dater le reçu en bas de page par le propriétaire ; gardez un exemplaire.':'<b>Pour que le préavis compte :</b> imprimez le PDF et envoyez-le en <b>lettre recommandée avec accusé de réception</b>. Le mail seul ne suffit pas.'}</p></div>`,
+ recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.mode==='main'?'<b>En main propre :</b> imprimez la lettre en deux exemplaires et faites signer et dater le reçu en bas de page par le propriétaire ; gardez un exemplaire.':d.mode==='cdj'?'<b>Par commissaire de justice :</b> confiez cette lettre et le justificatif éventuel à un commissaire de justice, qui la signifiera au propriétaire. Le préavis part de la date de la signification. Le mail seul ne suffit pas.':'<b>Pour que le préavis compte :</b> imprimez le PDF et envoyez-le en <b>lettre recommandée avec accusé de réception</b>. Le mail seul ne suffit pas. Si le propriétaire ne retire pas le recommandé, le préavis ne démarre pas : choisissez alors un autre mode d’envoi à l’étape 3 (main propre ou commissaire de justice), corrigez la date et refaites le PDF.'}</p></div>`,
  fname:()=>`Preavis_depart_${d.le||today}.pdf`,
- mail(){return {to:clean1(d.mailto),subj:'Congé du logement'+(clean1(d.logadr)?' — '+clean1(d.logadr):''),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint mon congé du logement, qui vous est également adressé ${d.mode==='main'?'en main propre':'par courrier recommandé avec accusé de réception'}.\n\n${fullName()}`}},
- build(){return letterPDF({objet:'Congé du logement'+(clean1(d.logadr)?' situé '+clean1(d.logadr):''),head:preavisHead(),paras:preavisParas(),after:d.mode==='main'?['Reçu en main propre le ____ / ____ / ________','Signature du bailleur :']:[],pj:myPh().length?'Pièce jointe : justificatif du préavis réduit.':'',ph:myPh(),annexTitle:'Pièce jointe : justificatif'})}
+ mail(){return {to:clean1(d.mailto),subj:'Congé du logement'+(clean1(d.logadr)?' — '+clean1(d.logadr):''),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint mon congé du logement, qui vous est également adressé ${d.mode==='main'?'en main propre':d.mode==='cdj'?'par commissaire de justice':'par courrier recommandé avec accusé de réception'}.\n\n${fullName()}`}},
+ build(){return letterPDF({objet:'Congé du logement'+(clean1(d.logadr)?' situé '+clean1(d.logadr):''),head:preavisHead(),paras:preavisParas(),after:d.mode==='main'?['Reçu en main propre le ____ / ____ / ________','Signature du bailleur :']:[],pj:preavisCalc().justif&&myPh().length?'Pièce jointe : justificatif du préavis réduit.':'',ph:preavisCalc().justif?myPh():[],annexTitle:'Pièce jointe : justificatif'})}
 };
 
 /* ================= Document 10 : demande de travaux au propriétaire ================= */
