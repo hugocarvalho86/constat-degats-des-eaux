@@ -2667,6 +2667,8 @@ document.addEventListener('click',e=>{
 });
 
 const DOCS={temoin:TEMOIN,demeure:DEMEURE,dette:DETTE,heberg:HEBERG,animal:ANIMAL,retract:RETRACT,resil:RESIL,vol:VOL,preavis:PREAVIS,travaux:TRAVAUX,energie:ENERGIE,colis:COLIS,procu:PROCU,fps:FPS,fraude:FRAUDE,honneur:HONNEUR,recours:RECOURS,conformite:CONFORMITE,sepa:SEPA,insalubre:INSALUBRE,depot:DEPOT,demission:DEMISSION,frais:FRAIS,echeancier:ECHEANCIER,ast:AST,edl:EDL};
+/* Formulaires CERFA officiels : fichier cerfa.js, chargé avant celui-ci par l'appli Attestations seulement */
+if(window.ATTEST_CERFA)window.ATTEST_CERFA({CATALOG,CATS,KW,SOURCES,DOCS,SP,YN,clean1,esc,fr,today,encoder,personFields,pName,fnPart,splitAdr:astSplitAdr,padBox,sigImg,sigChoix,sigEtat,addD:(i,n)=>addD(i,n),finish:p=>finish(p),get d(){return d}});
 async function finish(pdf){const c=(doc&&doc.creator)||'Attestations faciles - Vitfix';pdf.setAuthor('');pdf.setCreator(c);pdf.setProducer(c);return await pdf.save()}
 
 /* ================= Photos (pièce d'identité du témoin) ================= */
