@@ -153,8 +153,8 @@ const TEMOIN={
   <li>Racontez uniquement ce que vous avez constaté <b>personnellement</b>, pas ce qu’on vous a rapporté.</li>
   <li>Restez factuel : dates, lieux, paroles exactes, gestes. Évitez les opinions.</li>
   <li>Une fausse attestation est punie d’un an de prison et de 15 000 € d’amende (article 441-7 du code pénal).</li>
-  <li>Une phrase doit être écrite <b>de votre main</b> : vous l’écrirez avec le doigt à l’étape 6.</li></ul></div>
- <div class="note"><p><b>Valeur de l’attestation :</b> la loi demande qu’elle soit écrite, datée et signée de la main de son auteur. Ces règles ne sont pas prescrites à peine de nullité : le PDF signé au doigt est en général accepté, mais le juge reste libre de sa valeur. Pour le plus de sécurité, l’appli propose aussi à la fin un <b>modèle à recopier à la main</b> sur le Cerfa papier.</p></div>`,fields:[]},
+  <li>Une phrase doit être écrite <b>de votre main</b> : avec le doigt à l’étape 6, ou au stylo après impression.</li></ul></div>
+ <div class="note"><p><b>Valeur de l’attestation :</b> la loi demande qu’elle soit écrite, datée et signée de la main de son auteur. Ces règles ne sont pas prescrites à peine de nullité, mais le juge reste libre de la valeur qu’il donne à l’attestation. <b>Le plus sûr est de l’écrire et de la signer au stylo.</b> L’appli propose à la fin un <b>modèle à recopier à la main</b> sur le Cerfa papier.</p></div>`,fields:[]},
   {t:'Votre identité',fields:[
    {k:'civ',l:'Vous êtes',ty:'radio',o:[['mme','Madame'],['m','Monsieur']]},
    {k:'nom',l:'Nom de famille (nom de naissance)',ty:'text',ac:'family-name'},
@@ -175,12 +175,12 @@ const TEMOIN={
    {row:[{k:'fdate',l:'Date des faits',ty:'date'},{k:'fheure',l:'Heure (environ)',ty:'text',h:'Facultatif'}]},
    {k:'flieu',l:'Lieu des faits',ty:'text',h:'Adresse ou endroit précis.'},
    {k:'recit',l:'Ce que vous avez vu ou entendu vous-même',ty:'area',big:1}]},
-  {t:'Mention écrite de votre main',pre:()=>`<div class="note"><p>Le Cerfa exige que cette phrase soit <b>écrite entièrement de votre main</b>. Recopiez chaque morceau avec le doigt dans le cadre en dessous (vous pouvez tourner le téléphone pour écrire plus à l’aise).</p></div>
+  {t:'Mention écrite de votre main',pre:()=>`<div class="note"><p>Le Cerfa exige que cette phrase soit <b>écrite entièrement de votre main</b>. Au choix : recopiez chaque morceau avec le doigt dans le cadre en dessous (vous pouvez tourner le téléphone pour écrire plus à l’aise), ou laissez les quatre cadres vides et écrivez la phrase au stylo sur le formulaire imprimé. Le stylo est plus sûr devant un juge.</p></div>
  ${MENTION.map((m,i)=>`<div class="f"><p class="copy">${i+1}. ${esc(m)}</p><canvas class="pad" id="pad${i}"></canvas><div class="sigbar"><span>${d['m'+i]?'✓ Écrit':'Écrivez avec le doigt'}</span><button type="button" class="link" data-clear="m${i}">Effacer</button></div></div>`).join('')}`,
-   pads:MENTION.map((_,i)=>['pad'+i,'m'+i]),recapRows:()=>[['Mention manuscrite',MENTION.every((_,k)=>d['m'+k+'t'])?'Écrite (4 morceaux)':'Incomplète']],fields:[]},
+   pads:MENTION.map((_,i)=>['pad'+i,'m'+i]),recapRows:()=>[['Mention manuscrite',MENTION.every((_,k)=>d['m'+k+'t'])?'Écrite au doigt (4 morceaux)':MENTION.some((_,k)=>d['m'+k+'t'])?'Incomplète':'À la main, après impression']],fields:[]},
   {t:'Pièce d’identité',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Pièce d’identité',phCount()]],fields:[]},
   {t:'Date et signature',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],
-   post:()=>sigHTML('Signez avec le doigt, comme sur votre pièce d’identité'),pads:[['sigT','sig']],recapRows:()=>[['Signature',d.sigt?'Oui':'Non']]},
+   post:()=>sigHTML('Signez avec le doigt, comme sur votre pièce d’identité','papier','Pour un juge, le plus sûr est de signer au stylo.'),pads:[['sigT','sig']],recapRows:()=>[['Signature',sigEtat('sig')]]},
   {t:'Récapitulatif et envoi',recap:1,fields:[]}
  ],
  maxPh:2,phLabels:['Recto','Verso'],phIntro:()=>`<p>Le Cerfa demande de joindre <b>la copie d’un document officiel d’identité comportant votre signature</b> : carte d’identité, passeport, permis de conduire, titre de séjour.</p><p>Photographiez le recto (et le verso si la signature y figure). Les photos sont ajoutées à la fin du PDF.</p>`,
@@ -190,10 +190,10 @@ const TEMOIN={
  missing(){const m=[];
   if(!d.nom)m.push('nom de famille');if(!d.prenoms)m.push('prénoms');if(!d.naiss||!d.naisslieu)m.push('date et lieu de naissance');
   if(!d.adr||!d.ville)m.push('adresse');if(!d.lien)m.push('lien avec les parties');if(!clean1(d.recit))m.push('récit des faits');
-  if(MENTION.some((_,i)=>!d['m'+i+'t']))m.push('mention manuscrite');if(!d.sigt)m.push('signature');if(!myPh().length)m.push('photo de la pièce d’identité');return m},
+  {const n=MENTION.filter((_,i)=>d['m'+i+'t']).length;if(n&&n<MENTION.length)m.push('mention à écrire en entier : au doigt, ou à la main en effaçant les cadres remplis')}if(!myPh().length)m.push('photo de la pièce d’identité');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais une attestation incomplète risque d’être écartée par le juge.',
  mailHint:'avocat, personne qui vous l’a demandée…',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Le plus sûr devant un juge :</b> imprimez le Cerfa vierge et recopiez-y à la main votre attestation. Ce modèle reprend tout ce que vous avez saisi, prêt à recopier.</p>
+ recapAfter:()=>`<div class="note" style="margin-top:16px">${MENTION.some((_,i)=>d['m'+i+'t'])?'':`<p><b>Il reste à écrire</b>, au stylo, dans le cadre prévu : « ${esc(MENTION.join(' '))} »</p>`}<p><b>Le plus sûr devant un juge :</b> imprimez le Cerfa vierge et recopiez-y à la main votre attestation. Ce modèle reprend tout ce que vous avez saisi, prêt à recopier.</p>
   <button type="button" class="btn" id="model" style="width:100%;margin-top:6px">Modèle à recopier à la main (PDF)</button></div>`,
  fname:model=>{const n=clean1(d.nom).split(' ').pop()||'';return `${model?'Modele_':''}Attestation_temoin${n?'_'+n.replace(/[^\wÀ-ÿ-]/g,''):''}_${d.le||today}.pdf`},
  mail(){const who=fullName();return {to:clean1(d.mailto),subj:`Attestation de témoin${who?' — '+who:''}`,
@@ -355,14 +355,14 @@ const DEMEURE={
    {k:'recit',l:'Précisions sur les faits',ty:'area',h:'Facultatif : relances déjà faites, dates, échanges. Une ou deux phrases suffisent.'}]},
   {t:'Délai',fields:[{k:'delai',l:'Délai laissé au destinataire',ty:'radio',o:[['8','8 jours'],['15','15 jours'],['30','30 jours']],h:'15 jours est le plus courant. Un délai trop court peut être jugé déraisonnable.'}]},
   envoiStep(),
-  {t:'Date et signature',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],post:()=>sigHTML('Signez avec le doigt'),pads:[['sigT','sig']],recapRows:()=>[['Signature',d.sigt?'Oui':'Non']]},
+  {t:'Date et signature',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],post:()=>sigHTML('Signez avec le doigt'),pads:[['sigT','sig']],recapRows:()=>[['Signature',sigEtat('sig')]]},
   {t:'Votre lettre',recap:1,fields:[]}
  ],
  recapSkip:[],
  recapMore:()=>[],
  recapBefore:()=>{const l=letter();return `<div class="note"><p><b>Aperçu de la lettre</b></p><p><b>Objet : ${esc(l.objet)}</b></p>${l.paras.map(p=>`<p>${esc(p)}</p>`).join('')}<p style="font-size:13px;color:var(--mute)">Pour modifier le texte, revenez aux étapes précédentes.</p></div>`},
  missing(){const m=[];if(!d.type)m.push('type de problème');if(!d.nom||!d.prenom)m.push('vos nom et prénom');if(!d.adr||!d.ville)m.push('votre adresse');
-  if(!d.dnom||!d.dadr)m.push('destinataire');if(!d.sigt)m.push('signature');return m},
+  if(!d.dnom||!d.dadr)m.push('destinataire');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'adresse mail du destinataire',
  recapAfter:()=>voie()!=='ar'?noteSansAR():`<div class="note" style="margin-top:16px"><p><b>Pour que la mise en demeure compte :</b> envoyez le PDF en <b>lettre recommandée avec accusé de réception</b>, en ligne ou au bureau de poste. Le mail seul ne prouve pas la réception.</p></div>`,
@@ -393,7 +393,7 @@ const DEMEURE={
   y-=6;if(y<150)newPage();
   const sx=W/2+10;
   const s=sigImg('sig');
-  if(s){const im=await doc.embedPng(s.u),k=Math.min(170/im.width,60/im.height);pg.drawImage(im,{x:sx,y:y-im.height*k,width:im.width*k,height:im.height*k});y-=im.height*k+16}
+  if(s){const im=await doc.embedPng(s.u),k=Math.min(170/im.width,60/im.height);pg.drawImage(im,{x:sx,y:y-im.height*k,width:im.width*k,height:im.height*k});y-=im.height*k+16}else y-=62;
   line(enc(fullName()),font,sx);
   doc.setTitle(l.objet);
   return finish(doc);
@@ -436,6 +436,13 @@ function enLettres(v){if(!isFinite(v)||v<0)return '';const i=Math.floor(v+1e-9),
  if(c)s+=(s?' et ':'')+words(c)+' centime'+(c>1?'s':'');return s}
 const handPad=(id,key,copy)=>`<div class="f"><p class="copy">${esc(copy)}</p><canvas class="pad" id="${id}"></canvas><div class="sigbar"><span>${d[key]?'✓ Écrit':'Écrivez avec le doigt'}</span><button type="button" class="link" data-clear="${key}">Effacer</button></div></div>`;
 const padBox=(id,key,label,hint)=>`<div class="f"><span class="lab">${esc(label)}</span><canvas class="sig" id="${id}"></canvas><div class="sigbar"><span>${d[key]?'✓ Signé':esc(hint)}</span><button type="button" class="link" data-clear="${key}">Effacer</button></div></div>`;
+/* Trois façons de signer, jamais imposées (décision de Hugo, 23/12/2026). Sources : docs/2026-12-23-loi-signatures.txt.
+   genre : 'lettre' (La Poste imprime et poste le fichier), 'papier' (document remis à quelqu'un), 'cerfa' (formulaire remis à une administration) */
+const sigChoix=(genre,plus='')=>`<div class="note sigchoix"><p><b>Trois façons de signer, au choix :</b></p><ul>
+  <li><b>Avec le doigt</b>, dans le cadre ci-dessous.</li>
+  <li><b>À la main, puis en ligne</b> : laissez le cadre vide, imprimez, signez, puis scannez ou photographiez ${genre==='lettre'?'la lettre. Vous déposerez ce fichier sur le site d’envoi':genre==='cerfa'?'le document. Vous déposerez ce fichier en ligne, si l’organisme le permet':'le document. Vous pourrez envoyer ce fichier en ligne ou par mail'}. Gardez le papier signé : l’original peut être demandé.</li>
+  <li><b>À la main, de votre côté</b> : laissez le cadre vide, imprimez, signez, puis ${genre==='lettre'?'envoyez ou remettez la lettre vous-même, par le moyen choisi dans l’appli':genre==='cerfa'?'remettez ou envoyez le document vous-même, comme indiqué à la dernière étape':'remettez ou envoyez le document vous-même'}.</li></ul>${plus?`<p style="margin-top:8px">${plus}</p>`:''}</div>`;
+const sigEtat=k=>d[k+'t']?'Au doigt':'À la main, après impression';
 const preview=(title,paras)=>`<div class="note"><p><b>Aperçu du document</b></p><p><b>${esc(title)}</b></p>${paras.filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join('')}<p style="font-size:13px;color:var(--mute)">Pour modifier le texte, revenez aux étapes précédentes.</p></div>`;
 const fnPart=s=>clean1(s).replace(/[^\wÀ-ÿ -]/g,'').replace(/\s+/g,'_').slice(0,30);
 
@@ -458,7 +465,8 @@ async function paperPDF(o){
   else if(b.kv){for(const [k,v] of b.kv){if(!clean1(v))continue;const L=wrap(enc(clean1(v)),font,SZ,[TW-150]);need(LH*L.length);
     pg.drawText(enc(k),{x:M,y,size:SZ-.8,font:bold,color:GR});L.forEach((l,i)=>pg.drawText(l,{x:M+150,y:y-i*LH,size:SZ,font,color:C}));y-=LH*L.length+2}y-=6}
   else if(b.hand){if(b.cap)para(b.cap,bold);y-=2;
-   for(const k of b.hand){const im=await img(k);if(!im){para('(mention non écrite)');continue}
+   for(const [i,k] of b.hand.entries()){const im=await img(k);
+    if(!im){const t=enc((b.vide||[])[i]||'');need(30);y-=12;pg.drawText(t,{x:M,y,size:SZ,font,color:C});pg.drawLine({start:{x:M+font.widthOfTextAtSize(t,SZ)+6,y:y-2},end:{x:W-M,y:y-2},thickness:.6,color:GR});y-=18;continue}  // ligne à remplir au stylo
     const s=Math.min(TW/im.width,36/im.height),w=im.width*s,h=im.height*s;need(h+8);pg.drawImage(im,{x:M,y:y-h+LH-2,width:w,height:h});y-=h+6}y-=8}
  }
  const S=o.sigs||[];
@@ -478,7 +486,7 @@ async function paperPDF(o){
  pdf.setTitle(enc(o.docTitle||o.title));
  return finish(pdf);
 }
-const sigStep=()=>({t:'Date et signature',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],post:()=>sigHTML('Signez avec le doigt'),pads:[['sigT','sig']],recapRows:()=>[['Signature',d.sigt?'Oui':'Non']]});
+const sigStep=plus=>({t:'Date et signature',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],post:()=>sigHTML('Signez avec le doigt','papier',plus),pads:[['sigT','sig']],recapRows:()=>[['Signature',sigEtat('sig')]]});
 const faitLe=()=>`Fait à ${clean1(d.faita)||'…'}, le ${fr(d.le)||'…'}`;
 
 /* ================= Document 3 : reconnaissance de dette ================= */
@@ -512,7 +520,7 @@ const DETTE={
   {t:'Avant de commencer',pre:()=>`<div class="note"><p><b>À quoi sert ce document ?</b> La reconnaissance de dette prouve qu’une personne doit une somme d’argent à une autre (prêt entre amis ou en famille, reste à payer…). Elle permet de réclamer la somme plus facilement, y compris devant un juge.</p></div>
  <div class="note warn"><ul>
   <li>Elle est remplie et signée par <b>la personne qui doit l’argent</b> (le débiteur). L’original est remis à la personne qui a prêté (le créancier).</li>
-  <li>La loi demande que le débiteur écrive <b>lui-même la somme en chiffres et en lettres</b> (article 1376 du code civil) : vous l’écrirez avec le doigt à l’étape 6. Pour le plus de sécurité, vous pouvez aussi la recopier à la main sur le document imprimé.</li>
+  <li>La loi demande que le débiteur écrive <b>lui-même la somme en chiffres et en lettres</b> (article 1376 du code civil) : avec le doigt à l’étape 6, ou au stylo sur le document imprimé. Le stylo est plus sûr en cas de litige.</li>
   <li>Un prêt de plus de <b>5 000 €</b> doit être déclaré aux impôts par l’emprunteur (formulaire 2062, en ligne sur impots.gouv.fr).</li>
   <li>Préférez un virement aux espèces : il laisse une trace de la remise de l’argent.</li></ul></div>`,fields:[]},
   {t:'Vous, qui devez l’argent',fields:personFields('a_')},
@@ -531,24 +539,24 @@ const DETTE={
    {row:[{k:'jour',l:'Jour du mois',ty:'tel',h:'Exemple : 5'},{k:'rdebut',l:'À partir du',ty:'date'}],if:x=>x.remb==='echeancier'},
    {k:'interets',l:'Intérêts',ty:'radio',o:[['non','Sans intérêts'],['oui','Avec intérêts']]},
    {k:'taux',l:'Taux annuel (%)',ty:'text',if:x=>x.interets==='oui',sub:1}]},
-  {t:'La somme écrite de votre main',pre:()=>{const m=num(d.montant);return `<div class="note"><p>Recopiez avec le doigt la somme <b>en chiffres</b>, puis <b>en lettres</b>, dans les cadres ci-dessous (vous pouvez tourner le téléphone pour écrire plus à l’aise).</p></div>
+  {t:'La somme écrite de votre main',pre:()=>{const m=num(d.montant);return `<div class="note"><p>Au choix : recopiez avec le doigt la somme <b>en chiffres</b>, puis <b>en lettres</b>, dans les cadres ci-dessous (vous pouvez tourner le téléphone pour écrire plus à l’aise), ou laissez les deux cadres vides et écrivez-la au stylo sur les lignes du document imprimé.</p></div>
  ${handPad('pad0','dm0','1. En chiffres : '+eur(m))}${handPad('pad1','dm1','2. En lettres : '+(enLettres(m)||'… (indiquez d’abord le montant à l’étape 4)'))}`},
-   pads:[['pad0','dm0'],['pad1','dm1']],recapRows:()=>[['Somme écrite à la main',d.dm0t&&d.dm1t?'Oui (chiffres et lettres)':'Incomplète']],fields:[]},
-  sigStep(),
+   pads:[['pad0','dm0'],['pad1','dm1']],recapRows:()=>[['Somme écrite à la main',d.dm0t&&d.dm1t?'Au doigt (chiffres et lettres)':d.dm0t||d.dm1t?'Incomplète':'À la main, après impression']],fields:[]},
+  sigStep('Le plus sûr est de signer au stylo. Même si vous envoyez un scan, remettez l’original signé au créancier.'),
   {t:'Récapitulatif et envoi',recap:1,fields:[]}
  ],
  recapSkip:[],recapMore:()=>[],
  recapBefore:()=>preview('RECONNAISSANCE DE DETTE',detteParas()),
  missing(){const m=[];if(!d.a_nom||!d.a_prenom)m.push('vos nom et prénom');if(!d.a_adr)m.push('votre adresse');if(!d.b_nom)m.push('le créancier');
   if(!(num(d.montant)>0))m.push('montant');if(d.remb==='echeancier'?!(d.nb&&d.rdebut):!d.rdate)m.push('date de remboursement');
-  if(!d.dm0t||!d.dm1t)m.push('somme écrite à la main');if(!d.sigt)m.push('signature');return m},
+  if(!d.dm0t!==!d.dm1t)m.push('somme à écrire en entier : au doigt, ou à la main en effaçant le cadre rempli');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais une reconnaissance de dette incomplète sera plus difficile à faire valoir.',
  mailHint:'mail de la personne qui vous a prêté',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Ensuite :</b> remettez le document signé à la personne qui vous a prêté (par mail ou imprimé) et gardez-en une copie.${num(d.montant)>5000?' Ce prêt dépasse 5 000 € : déclarez-le aux impôts (formulaire 2062, en ligne sur impots.gouv.fr).':''}</p></div>`,
+ recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Ensuite :</b> ${d.dm0t&&d.dm1t?'':'écrivez au stylo la somme en chiffres et en lettres, puis '}remettez <b>l’original signé</b> à la personne qui vous a prêté et gardez-en une copie. Un document envoyé par mail ne remplace pas l’original.${num(d.montant)>5000?' Ce prêt dépasse 5 000 € : déclarez-le aux impôts (formulaire 2062, en ligne sur impots.gouv.fr).':''}</p></div>`,
  fname:()=>{const n=fnPart(d.a_nom);return `Reconnaissance_dette${n?'_'+n:''}_${d.le||today}.pdf`},
- mail(){const who=pName('a_');return {to:clean1(d.mailto),subj:`Reconnaissance de dette — ${eur(num(d.montant))}`,body:`Bonjour,\n\nVeuillez trouver ci-joint la reconnaissance de dette signée pour la somme de ${eur(num(d.montant))}.\n\nCordialement,\n${who}`}},
+ mail(){const who=pName('a_');return {to:clean1(d.mailto),subj:`Reconnaissance de dette — ${eur(num(d.montant))}`,body:`Bonjour,\n\nVeuillez trouver ci-joint la reconnaissance de dette${d.sigt?' signée':''} pour la somme de ${eur(num(d.montant))}.\n\nCordialement,\n${who}`}},
  build(){const P=detteParas();return paperPDF({title:'RECONNAISSANCE DE DETTE',sub:'Acte sous signature privée (article 1376 du code civil)',
-  blocks:[...P.map(p=>({p})),{hand:['dm0','dm1'],cap:'Somme écrite de la main du débiteur, en chiffres et en lettres :'}],
+  blocks:[...P.map(p=>({p})),{hand:['dm0','dm1'],vide:['En chiffres :','En lettres :'],cap:'Somme écrite de la main du débiteur, en chiffres et en lettres :'}],
   sigs:[{key:'sig',label:'Signature du débiteur',name:pName('a_')}],docTitle:'Reconnaissance de dette'})}
 };
 
@@ -585,18 +593,18 @@ const HEBERG={
    {k:'gratuit',l:'À titre gratuit (sans loyer) ?',ty:'radio',o:YN},
    {k:'autres',l:'Autres personnes hébergées',ty:'text',h:'Facultatif. Exemple : « ses enfants Léa MARTIN, née le 02/03/2015, et Tom MARTIN, né le 05/09/2018 ».'}]},
   {t:'Pièces jointes',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Pièces jointes',phCount()]],fields:[]},
-  sigStep(),
+  sigStep('<b>Pour une carte d’identité ou un passeport, l’original est demandé</b> : signez de préférence au stylo.'),
   {t:'Récapitulatif et envoi',recap:1,fields:[]}
  ],
  recapSkip:[],recapMore:()=>[],
  recapBefore:()=>preview('ATTESTATION D’HÉBERGEMENT',hebergParas()),
  missing(){const m=[];if(!d.a_nom||!d.a_prenom)m.push('vos nom et prénom');if(!d.a_adr||!d.a_ville)m.push('votre adresse');if(!d.b_nom)m.push('personne hébergée');
-  if(!d.depuis)m.push('date de début');if(!d.sigt)m.push('signature');if(!myPh().length)m.push('pièces jointes');return m},
+  if(!d.depuis)m.push('date de début');if(!myPh().length)m.push('pièces jointes');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais l’administration risque de demander les éléments manquants.',
  mailHint:'personne hébergée, administration…',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p>Envoyez le PDF à la personne hébergée : elle le joindra à son dossier.</p></div>`,
+ recapAfter:()=>`<div class="note" style="margin-top:16px"><p>Remettez l’attestation signée à la personne hébergée : elle la joindra à son dossier. <b>Pour une carte d’identité ou un passeport, donnez-lui l’original signé au stylo.</b></p></div>`,
  fname:()=>{const n=fnPart(d.b_nom);return `Attestation_hebergement${n?'_'+n:''}_${d.le||today}.pdf`},
- mail(){return {to:clean1(d.mailto),subj:`Attestation d’hébergement — ${pName('b_')}`,body:`Bonjour,\n\nVeuillez trouver ci-joint l’attestation d’hébergement signée, avec ma pièce d’identité et mon justificatif de domicile.\n\nCordialement,\n${pName('a_')}`}},
+ mail(){return {to:clean1(d.mailto),subj:`Attestation d’hébergement — ${pName('b_')}`,body:`Bonjour,\n\nVeuillez trouver ci-joint l’attestation d’hébergement${d.sigt?' signée':''}, avec ma pièce d’identité et mon justificatif de domicile.\n\nCordialement,\n${pName('a_')}`}},
  build(){return paperPDF({title:'ATTESTATION D’HÉBERGEMENT',blocks:hebergParas().map(p=>({p})),
   sigs:[{key:'sig',label:'Signature de l’hébergeant',name:pName('a_')}],ph:myPh(),annexTitle:'Pièces jointes : pièce d’identité et justificatif de domicile de l’hébergeant',docTitle:'Attestation d’hébergement'})}
 };
@@ -653,18 +661,18 @@ const ANIMAL={
    {k:'carnet',l:'Carnet de santé ou de vaccination remis ?',ty:'radio',o:YN},
    {k:'ced',l:'Date de signature du certificat d’engagement par l’acquéreur',ty:'date',h:'Au moins 7 jours avant la remise. Laissez vide si l’acquéreur a déjà eu un animal de cette espèce.'}]},
   {t:'Date et signatures',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],
-   post:()=>padBox('sigT','sig','Signature du cédant','Le cédant signe avec le doigt')+padBox('sigB','sigb','Signature de l’acquéreur','L’acquéreur signe avec le doigt'),
-   pads:[['sigT','sig'],['sigB','sigb']],recapRows:()=>[['Signature du cédant',d.sigt?'Oui':'Non'],['Signature de l’acquéreur',d.sigbt?'Oui':'Non']]},
+   post:()=>sigChoix('papier','Les deux signatures sont demandées, au doigt ou à la main.')+padBox('sigT','sig','Signature du cédant','Le cédant signe avec le doigt')+padBox('sigB','sigb','Signature de l’acquéreur','L’acquéreur signe avec le doigt'),
+   pads:[['sigT','sig'],['sigB','sigb']],recapRows:()=>[['Signature du cédant',sigEtat('sig')],['Signature de l’acquéreur',sigEtat('sigb')]]},
   {t:'Récapitulatif et envoi',recap:1,fields:[]}
  ],
  recapSkip:[],recapMore:()=>[],
  missing(){const m=[];if(!d.mode)m.push('vente ou don');if(d.mode==='vente'&&!clean1(d.prix))m.push('prix');if(!d.a_nom)m.push('cédant');if(!d.b_nom)m.push('acquéreur');
-  if(!d.espece)m.push('espèce');if(!clean1(d.ident))m.push('n° d’identification');if(!d.vetdate)m.push('certificat vétérinaire');if(!d.sigt)m.push('signature du cédant');if(!d.sigbt)m.push('signature de l’acquéreur');return m},
+  if(!d.espece)m.push('espèce');if(!clean1(d.ident))m.push('n° d’identification');if(!d.vetdate)m.push('certificat vétérinaire');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant la remise de l’animal.',
  mailHint:'mail de l’acquéreur',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Ensuite :</b> chacun garde un exemplaire (envoyez le PDF à l’acquéreur). Pensez au changement de détenteur sur i-cad.fr.</p></div>`,
+ recapAfter:()=>`<div class="note" style="margin-top:16px">${d.sigt&&!d.sigbt?'<p><b>Il manque la signature de l’acquéreur</b> : au doigt, ou à la main après impression.</p>':''}<p><b>Ensuite :</b> chacun garde un exemplaire signé par les deux. Pensez au changement de détenteur sur i-cad.fr.</p></div>`,
  fname:()=>{const n=fnPart(d.anom);return `Cession_${ESP()}${n?'_'+n:''}_${d.le||today}.pdf`},
- mail(){return {to:clean1(d.mailto),subj:`Attestation de cession — ${ESP()}${d.anom?' '+clean1(d.anom):''}`,body:`Bonjour,\n\nVeuillez trouver ci-joint l’attestation de cession signée${d.anom?` pour ${clean1(d.anom)}`:''}.\n\nCordialement,\n${pName('a_')}`}},
+ mail(){return {to:clean1(d.mailto),subj:`Attestation de cession — ${ESP()}${d.anom?' '+clean1(d.anom):''}`,body:`Bonjour,\n\nVeuillez trouver ci-joint l’attestation de cession${d.sigt&&d.sigbt?' signée':''}${d.anom?` pour ${clean1(d.anom)}`:''}.\n\nCordialement,\n${pName('a_')}`}},
  build(){return paperPDF({title:`ATTESTATION DE CESSION D’UN ${ESP().toUpperCase()}`,sub:'Article L. 214-8 du code rural et de la pêche maritime',sz:9.6,blocks:animalBlocks(),
   sigs:[{key:'sig',label:'Le cédant',name:pName('a_')},{key:'sigb',label:'L’acquéreur',name:pName('b_')}],docTitle:`Attestation de cession d’un ${ESP()}`})}
 };
@@ -744,6 +752,11 @@ function envoiStep(){return {t:'Envoi de la lettre',fields:[
  post:()=>`<div id="envinfo">${envoiInfo()}</div>`,live:['envoi'],liveFn:()=>{const c=$('#envinfo');if(c)c.innerHTML=envoiInfo()}}}
 const envoiFps=()=>{const s=envoiStep();s.fields[0].o=[s.fields[0].o[0],['ligne','Par le service en ligne indiqué sur l’avis de paiement']];return s};
 /* Envoi en ligne depuis l'étape finale (l'utilisateur paie sur le site du service ; Vitfix n'encaisse rien) */
+/* Le service imprime et poste le fichier tel quel : on le rappelle, sans rien imposer (décision de Hugo, 23/12/2026) */
+const lrarSigne=()=>{const i=doc.steps.findIndex(s=>(s.pads||[]).some(x=>x[1]==='sig'));if(i<0)return '';
+ return d.sigt?'<p>✓ Votre lettre est signée : vous pouvez l’envoyer en ligne.</p>':`<div class="note warn" style="margin:8px 0"><p><b>Votre lettre n’est pas encore signée.</b> Le service imprime et poste le fichier tel quel. Pour l’envoyer signée, au choix :</p><ul><li>signez avec le doigt ;</li><li>ou imprimez la lettre, signez-la à la main, scannez-la ou photographiez-la, et déposez ce fichier. La Poste accepte un PDF ou une photo (JPG, PNG)${voie()==='simple'?'':' ; Merci Facteur demande un PDF'}.</li></ul><button type="button" class="btn" id="lrar-sign" data-go="${i}" style="width:100%;margin-top:8px">Signer avec le doigt</button><p style="margin-top:8px">Vous pouvez aussi la signer et l’envoyer vous-même${voie()==='simple'?'':', en recommandé avec avis de réception'}, au bureau de poste.</p></div>`};
+/* Autres documents, pas encore signés : rappel au récapitulatif */
+const sigReste=()=>{const i=doc.steps.findIndex(s=>(s.pads||[]).some(x=>x[1]==='sig'));return i<0||d.sigt?'':`<div class="note" style="margin-top:16px"><p><b>Il reste à signer.</b> Imprimez le document et signez-le à la main, ou <button type="button" class="link" data-go="${i}">signez avec le doigt</button>.</p></div>`};
 const lrarBlock=()=>{
  const v=voie();if(!v)return '';
  const a=lrarAddr(),ar=v!=='simple',simple=v==='simple'||v==='ligne'&&view!=='fps';
@@ -751,14 +764,14 @@ const lrarBlock=()=>{
  const al=view==='preavis'?'':envAlerte();
  return `${al?`<div class="note warn" style="margin-top:16px">${al}</div>`:''}<div class="note lrar" style="margin-top:16px"><p><b>📮 ${v==='ar'?'Envoyer en recommandé avec AR':v==='simple'?'Envoyer en lettre simple':'Vous préférez un courrier papier ? Envoyez-le'} en ligne, sans vous déplacer</b></p>
 <p>${ar?'Un service en ligne imprime votre lettre, la poste en <b>recommandé avec accusé de réception</b> et vous donne la preuve de dépôt puis l’accusé de réception. Comptez environ 7 à 9 € pour une lettre d’une page, à payer sur leur site.':'La Poste imprime votre lettre, la met sous enveloppe et la distribue. Comptez environ 2 € pour une lettre d’une page, à payer sur son site. Une lettre simple ne donne pas de preuve de réception.'}${ar&&simple?' La lettre simple coûte environ 2 €, mais sans preuve de réception.':''}</p>
-<ol style="margin:6px 0 8px;padding-left:20px"><li>Enregistrez le PDF de votre lettre.</li><li>Ouvrez ${ar?'un service':'le service'} ci-dessous et envoyez-y le PDF.${ar?' <b>Sur le site de La Poste, cochez l’option « Avis de réception »</b> : elle n’est pas comprise d’office.':''}</li><li>Indiquez l’adresse du destinataire${a?' (à copier ci-dessous)':''}.</li></ol>
+${lrarSigne()}<ol style="margin:6px 0 8px;padding-left:20px"><li>Enregistrez le PDF de votre lettre${d.sigt?' signée':''}.</li><li>Ouvrez ${ar?'un service':'le service'} ci-dessous et envoyez-y ${d.sigt?'le PDF':'le PDF, ou le fichier de la lettre signée à la main'}.${ar?' <b>Sur le site de La Poste, cochez l’option « Avis de réception »</b> : elle n’est pas comprise d’office.':''}</li><li>Indiquez l’adresse du destinataire${a?' (à copier ci-dessous)':''}.</li></ol>
 ${a?`<pre id="lrar-addr" style="white-space:pre-wrap;font:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px">${esc(a)}</pre><button type="button" class="btn" id="lrar-copy" style="width:100%;margin-bottom:8px">Copier l’adresse du destinataire</button>`:''}
 <button type="button" class="btn pri" id="lrar-dl" style="width:100%;margin-bottom:8px">1. Enregistrer le PDF</button>
 ${ar?lien('2. Recommandé avec AR sur le site de La Poste',LP_AR)+lien('2. Ou recommandé avec AR par Merci Facteur',MF_AR):''}${simple?lien('2. '+(ar?'Ou lettre':'Lettre')+' simple sur le site de La Poste',LP_SIMPLE):''}
 <p style="font-size:12.5px;color:var(--mute);margin-top:8px">Services indépendants de Vitfix, payants. ${ar?'Gardez la preuve de dépôt et l’accusé de réception avec votre copie de la lettre.':'Gardez une copie de la lettre.'}</p></div>`};
 const SALUT='Je vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.';
 const letterPreview=(objet,paras)=>`<div class="note"><p><b>Aperçu de la lettre</b></p><p><b>Objet : ${esc(objet)}</b></p><p>Madame, Monsieur,</p>${paras.map(p=>`<p>${esc(p)}</p>`).join('')}<p style="font-size:13px;color:var(--mute)">Pour modifier le texte, revenez aux étapes précédentes.</p></div>`;
-const letterMissing=()=>{const m=[];if(!d.nom||!d.prenom)m.push('vos nom et prénom');if(!d.adr||!d.ville)m.push('votre adresse');if(!d.dnom)m.push('destinataire');if(!d.sigt)m.push('signature');return m};
+const letterMissing=()=>{const m=[];if(!d.nom||!d.prenom)m.push('vos nom et prénom');if(!d.adr||!d.ville)m.push('votre adresse');if(!d.dnom)m.push('destinataire');return m};
 /* Lettre créée de zéro : expéditeur à gauche, destinataire à droite, objet, paragraphes, signature, annexe photos */
 async function letterPDF(o){
  const {PDFDocument,StandardFonts,rgb}=PDFLib;
@@ -778,7 +791,7 @@ async function letterPDF(o){
  for(const p of [...o.paras,SALUT]){for(const s of wrap(enc(clean1(p)),font,SZ,[TW]))line(s);y-=7}
  y-=6;if(y<150)newPage();
  const sx=W/2+10,s=sigImg('sig');
- if(s){const im=await pdf.embedPng(s.u),k=Math.min(170/im.width,60/im.height);pg.drawImage(im,{x:sx,y:y-im.height*k,width:im.width*k,height:im.height*k});y-=im.height*k+16}
+ if(s){const im=await pdf.embedPng(s.u),k=Math.min(170/im.width,60/im.height);pg.drawImage(im,{x:sx,y:y-im.height*k,width:im.width*k,height:im.height*k});y-=im.height*k+16}else y-=62;  // place pour signer au stylo
  line(enc(fullName()),font,sx);
  if(o.after&&o.after.length){y-=18;if(y<110)newPage();for(const a of o.after){line(enc(a),bold);y-=10}}
  if(o.pj){y-=10;for(const s2 of wrap(enc(o.pj),font,9.5,[TW]))line(s2)}
@@ -792,7 +805,7 @@ async function letterPDF(o){
  pdf.setTitle(enc(o.objet));
  return finish(pdf);
 }
-const letterSigStep=()=>({t:'Date et signature',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],post:()=>sigHTML('Signez avec le doigt'),pads:[['sigT','sig']],recapRows:()=>[['Signature',d.sigt?'Oui':'Non']]});
+const letterSigStep=plus=>({t:'Date et signature',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],post:()=>sigHTML('Signez avec le doigt','lettre',plus),pads:[['sigT','sig']],recapRows:()=>[['Signature',sigEtat('sig')]]});
 /* Fin d'une lettre envoyée sans recommandé : dire ce qui manque comme preuve, sans contredire le choix fait */
 const noteSansAR=(plus='')=>`<div class="note" style="margin-top:16px"><p>${voie()==='ligne'?mailPreuve():'<b>Une lettre simple ne prouve pas la réception.</b> Pour avoir une preuve, revenez à l’étape « Envoi de la lettre » et choisissez le recommandé : la mention sera ajoutée au PDF.'}</p>${plus?`<p>${plus}</p>`:''}</div>`;
 const lrarNote=()=>voie()==='ar'?`<div class="note" style="margin-top:16px"><p><b>Pour avoir une preuve :</b> envoyez le PDF en <b>lettre recommandée avec accusé de réception</b> (en ligne avec les boutons ci-dessus, ou au bureau de poste). Le mail seul ne prouve pas la date de réception.</p></div>`:noteSansAR(reservesColis()?COLIS_LR:'');
@@ -1083,7 +1096,7 @@ const PREAVIS={
  missing(){const m=letterMissing(),c=preavisCalc();if(!clean1(d.logadr))m.unshift('adresse du logement');if(c.justif&&!myPh().length)m.push('justificatif');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'mail du propriétaire ou de l’agence',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.mode==='main'?'<b>En main propre :</b> imprimez la lettre en deux exemplaires et faites signer et dater le reçu en bas de page par le propriétaire ; gardez un exemplaire.':d.mode==='cdj'?'<b>Par commissaire de justice :</b> confiez cette lettre et le justificatif éventuel à un commissaire de justice, qui la signifiera au propriétaire. Le préavis part de la date de la signification. Le mail seul ne suffit pas.':'<b>Pour que le préavis compte :</b> envoyez le PDF en <b>lettre recommandée avec accusé de réception</b>, en ligne avec les boutons ci-dessus ou au bureau de poste. Le mail seul ne suffit pas. Quand vous recevez l’accusé de réception, indiquez sa date à l’étape 3 : le préavis part du jour où le propriétaire a reçu la lettre. Si le propriétaire ne retire pas le recommandé, le préavis ne démarre pas : choisissez alors un autre mode d’envoi à l’étape 3 (main propre ou commissaire de justice), corrigez la date et refaites le PDF.'}</p></div>`,
+ recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.mode==='main'?'<b>En main propre :</b> imprimez la lettre en deux exemplaires, signez-les, et faites signer et dater le reçu en bas de page par le propriétaire ; gardez un exemplaire.':d.mode==='cdj'?'<b>Par commissaire de justice :</b> confiez cette lettre signée et le justificatif éventuel à un commissaire de justice, qui la signifiera au propriétaire. Le préavis part de la date de la signification. Le mail seul ne suffit pas.':'<b>Pour que le préavis compte :</b> envoyez le PDF en <b>lettre recommandée avec accusé de réception</b>, en ligne avec les boutons ci-dessus ou au bureau de poste. Le mail seul ne suffit pas. Quand vous recevez l’accusé de réception, indiquez sa date à l’étape 3 : le préavis part du jour où le propriétaire a reçu la lettre. Si le propriétaire ne retire pas le recommandé, le préavis ne démarre pas : choisissez alors un autre mode d’envoi à l’étape 3 (main propre ou commissaire de justice), corrigez la date et refaites le PDF.'}</p></div>`,
  fname:()=>`Preavis_depart_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:'Congé du logement'+(clean1(d.logadr)?' — '+clean1(d.logadr):''),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint mon congé du logement, qui vous est également adressé ${d.mode==='main'?'en main propre':d.mode==='cdj'?'par commissaire de justice':'par courrier recommandé avec accusé de réception'}.\n\n${fullName()}`}},
  build(){return letterPDF({objet:'Congé du logement'+(clean1(d.logadr)?' situé '+clean1(d.logadr):''),head:preavisHead(),paras:preavisParas(),after:d.mode==='main'?['Reçu en main propre le ____ / ____ / ________','Signature du bailleur :']:[],pj:preavisCalc().justif&&myPh().length?'Pièce jointe : justificatif du préavis réduit.':'',ph:preavisCalc().justif?myPh():[],annexTitle:'Pièce jointe : justificatif'})}
@@ -1286,18 +1299,18 @@ const PROCU={
    {k:'pfin',l:'Valable jusqu’au',ty:'date',if:x=>x.pval==='date',sub:1}]},
   {t:'Pièces d’identité',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Pièces d’identité',phCount()]],fields:[]},
   {t:'Date et signatures',fields:[{row:[{k:'faita',l:'Fait à',ty:'text'},{k:'le',l:'Le',ty:'date'}]}],
-   post:()=>padBox('sigT','sig','Signature du mandant (vous)','Signez avec le doigt')+padBox('sigB','sigb','Signature du mandataire (facultatif)','Le mandataire signe pour accepter'),
-   pads:[['sigT','sig'],['sigB','sigb']],recapRows:()=>[['Signature du mandant',d.sigt?'Oui':'Non'],['Signature du mandataire',d.sigbt?'Oui':'Non']]},
+   post:()=>sigChoix('papier','Certains organismes demandent l’original signé au stylo.')+padBox('sigT','sig','Signature du mandant (vous)','Signez avec le doigt')+padBox('sigB','sigb','Signature du mandataire (facultatif)','Le mandataire signe pour accepter'),
+   pads:[['sigT','sig'],['sigB','sigb']],recapRows:()=>[['Signature du mandant',sigEtat('sig')],['Signature du mandataire',d.sigbt?'Au doigt':'Facultative']]},
   {t:'Récapitulatif et envoi',recap:1,fields:[]}
  ],
  recapSkip:[],recapMore:()=>[],
  recapBefore:()=>preview('PROCURATION',procuParas()),
- missing(){const m=[];if(!d.a_nom||!d.a_prenom)m.push('vos nom et prénom');if(!d.b_nom)m.push('mandataire');if(!d.pobj||!clean1(d.pdet))m.push('objet de la procuration');if(!d.sigt)m.push('votre signature');if(!myPh().length)m.push('copie de votre pièce d’identité');return m},
+ missing(){const m=[];if(!d.a_nom||!d.a_prenom)m.push('vos nom et prénom');if(!d.b_nom)m.push('mandataire');if(!d.pobj||!clean1(d.pdet))m.push('objet de la procuration');if(!myPh().length)m.push('copie de votre pièce d’identité');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais l’organisme risque de le refuser s’il manque des éléments.',
  mailHint:'mail du mandataire',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p>Envoyez le PDF au mandataire : il l’imprimera et le présentera avec sa pièce d’identité. Certains organismes exigent l’original signé à la main : en cas de doute, imprimez et signez aussi au stylo.</p></div>`,
+ recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.sigt?'Envoyez le PDF au mandataire : il l’imprimera':'Remettez l’original signé au mandataire : il le présentera'}${d.sigt?' et le présentera':''} avec sa pièce d’identité. Certains organismes exigent l’original signé à la main : en cas de doute, ${d.sigt?'effacez la signature au doigt, refaites le PDF et ':''}signez au stylo.</p></div>`,
  fname:()=>{const n=fnPart(d.b_nom);return `Procuration${n?'_'+n:''}_${d.le||today}.pdf`},
- mail(){return {to:clean1(d.mailto),subj:'Procuration',body:`Bonjour,\n\nVoici la procuration signée, avec la copie de ma pièce d’identité.\n\n${pName('a_')}`}},
+ mail(){return {to:clean1(d.mailto),subj:'Procuration',body:`Bonjour,\n\nVoici la procuration${d.sigt?' signée':''}, avec la copie de ma pièce d’identité.\n\n${pName('a_')}`}},
  build(){return paperPDF({title:'PROCURATION',blocks:procuParas().map(p=>({p})),
   sigs:[{key:'sig',label:'Le mandant (bon pour pouvoir)',name:pName('a_')},{key:'sigb',label:'Le mandataire (bon pour acceptation)',name:pName('b_')}],ph:myPh(),annexTitle:'Pièces jointes : pièces d’identité',docTitle:'Procuration'})}
 };
@@ -1474,12 +1487,12 @@ const HONNEUR={
  ],
  recapSkip:[],recapMore:()=>[],
  recapBefore:()=>preview('ATTESTATION SUR L’HONNEUR',honneurParas()),
- missing(){const m=[];if(!d.a_nom||!d.a_prenom)m.push('vos nom et prénom');if(!clean1(d.htexte))m.push('ce que vous attestez');if(!d.sigt)m.push('signature');return m},
+ missing(){const m=[];if(!d.a_nom||!d.a_prenom)m.push('vos nom et prénom');if(!clean1(d.htexte))m.push('ce que vous attestez');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de l’envoyer.',
  mailHint:'organisme qui la demande',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p>Envoyez le PDF à l’organisme qui vous l’a demandée. Certains organismes exigent une signature au stylo : en cas de doute, imprimez et signez aussi à la main.</p></div>`,
+ recapAfter:()=>`<div class="note" style="margin-top:16px"><p>Envoyez l’attestation signée à l’organisme qui vous l’a demandée. Certains organismes exigent une signature au stylo : en cas de doute, ${d.sigt?'effacez la signature au doigt, refaites le PDF, ':''}imprimez et signez à la main.</p></div>`,
  fname:()=>{const n=fnPart(d.a_nom);return `Attestation_honneur${n?'_'+n:''}_${d.le||today}.pdf`},
- mail(){return {to:clean1(d.mailto),subj:'Attestation sur l’honneur'+(pName('a_')?' — '+pName('a_'):''),body:`Bonjour,\n\nVeuillez trouver ci-joint mon attestation sur l’honneur signée.\n\nCordialement,\n${pName('a_')}`}},
+ mail(){return {to:clean1(d.mailto),subj:'Attestation sur l’honneur'+(pName('a_')?' — '+pName('a_'):''),body:`Bonjour,\n\nVeuillez trouver ci-joint mon attestation sur l’honneur${d.sigt?' signée':''}.\n\nCordialement,\n${pName('a_')}`}},
  build(){return paperPDF({title:'ATTESTATION SUR L’HONNEUR',blocks:honneurParas().map(p=>({p})),sigs:[{key:'sig',label:'Signature',name:pName('a_')}],ph:myPh(),phLabels:['Pièce d’identité (recto)','Pièce d’identité (verso)'],annexTitle:'Pièce jointe : pièce d’identité',docTitle:'Attestation sur l’honneur'})}
 };
 document.addEventListener('click',e=>{if(e.target.closest('#usemod')&&doc===HONNEUR){d.htexte=hModel();save();keepScroll()}});
@@ -1910,7 +1923,7 @@ const DEMISSION={
  missing(){const m=letterMissing();if(!clean1(d.poste))m.unshift('votre poste');if(!demCalc().notif)m.push('date de remise');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais complétez ces informations avant de le remettre.',
  mailHint:'mail de l’employeur ou des ressources humaines',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.mode==='lrar'?'<b>Pour avoir une preuve :</b> envoyez le PDF en <b>lettre recommandée avec accusé de réception</b>, en ligne avec les boutons ci-dessus ou au bureau de poste. Le mail seul ne prouve pas la date.':'<b>En main propre :</b> imprimez la lettre en deux exemplaires ; faites dater et signer la décharge en bas de page par l’employeur sur votre exemplaire, et gardez-le.'}</p></div>`,
+ recapAfter:()=>`<div class="note" style="margin-top:16px"><p>${d.mode==='lrar'?'<b>Pour avoir une preuve :</b> envoyez le PDF en <b>lettre recommandée avec accusé de réception</b>, en ligne avec les boutons ci-dessus ou au bureau de poste. Le mail seul ne prouve pas la date.':'<b>En main propre :</b> imprimez la lettre en deux exemplaires et signez-les ; faites dater et signer la décharge en bas de page par l’employeur sur votre exemplaire, et gardez-le.'}</p></div>`,
  fname:()=>`Lettre_demission${fnDest()}_${d.le||today}.pdf`,
  mail(){return {to:clean1(d.mailto),subj:demObjet(),body:`Madame, Monsieur,\n\nVeuillez trouver ci-joint ma lettre de démission, qui vous est également ${d.mode==='lrar'?'adressée par courrier recommandé avec accusé de réception':'remise en main propre'}.\n\n${fullName()}`}},
  build(){return letterPDF({objet:demObjet(),head:demHead(),paras:demParas(),after:d.mode==='lrar'?[]:['Reçu en main propre le ____ / ____ / ________','Signature de l’employeur :']})}
@@ -2081,7 +2094,7 @@ const AST={
  steps:[
   {t:'Avant de commencer',pre:()=>`<div class="note"><p><b>À quoi sert ce document ?</b> Un enfant mineur qui <b>quitte la France sans être accompagné d’un de ses parents</b> (voyage scolaire, colonie, séjour chez des proches, voyage avec un autre adulte…) doit avoir une <b>autorisation de sortie du territoire</b> signée par un parent (titulaire de l’autorité parentale). L’appli remplit pour vous le formulaire officiel <b>Cerfa n° 15646*01</b>.</p></div>
  <div class="note warn"><ul>
-  <li>Aucune démarche en mairie ou en préfecture : il suffit de remplir et signer le formulaire.</li>
+  <li>Aucune démarche en mairie ou en préfecture : il suffit de remplir le formulaire, de l’imprimer et de le signer <b>au stylo</b>.</li>
   <li>L’autorisation est valable <b>un an au plus</b> à compter de sa signature.</li>
   <li>L’enfant voyage avec <b>3 documents</b> : sa propre <b>pièce d’identité</b> (carte d’identité ou passeport, selon le pays), le <b>formulaire signé</b> et la <b>copie de la pièce d’identité du parent</b> qui a signé.</li>
   <li>Selon la destination, un <b>passeport</b> ou un <b>visa</b> peut être exigé : vérifiez sur la page « Conseils aux voyageurs » du ministère des Affaires étrangères.</li>
@@ -2114,7 +2127,7 @@ const AST={
    {k:'docautre',l:'Précisez',ty:'text',if:x=>x.doctype==='autre',h:'Exemple : « titre de séjour ».'},
    {row:[{k:'docdate',l:'Délivré(e) le',ty:'date'},{k:'docpar',l:'Par (autorité de délivrance)',ty:'text',h:'Exemple : « Préfecture des Bouches-du-Rhône ».'}]}]},
   {t:'Copie de votre pièce d’identité',photos:1,pre:()=>photosHTML(),recapRows:()=>[['Copie de la pièce d’identité',phCount()]],fields:[]},
-  {t:'Date et signature',fields:[{k:'le',l:'Date de signature',ty:'date'}],post:()=>sigHTML('Signez avec le doigt'),pads:[['sigT','sig']],recapRows:()=>[['Signature',d.sigt?'Oui':'Non (à signer à la main après impression)']]},
+  {t:'Date et signature',fields:[{k:'le',l:'Date de signature',ty:'date'}],post:()=>`<div class="note warn"><p><b>À signer au stylo.</b> À la frontière, l’enfant présente le formulaire <b>sur papier, avec votre signature originale</b>. Une signature au doigt, un scan ou une photocopie peuvent être refusés. Imprimez le formulaire, puis signez-le à la main.</p></div>`,recapRows:()=>[['Signature','Au stylo, sur le formulaire imprimé']]},
   {t:'Récapitulatif et envoi',recap:1,fields:[]}
  ],
  recapSkip:[],recapMore:()=>[],
@@ -2124,11 +2137,11 @@ const AST={
   else if(d.fin>astMax())m.push('durée de plus d’un an');if(!d.docdate||!d.docpar)m.push('votre pièce d’identité');if(!myPh().length)m.push('copie de votre pièce d’identité');return m},
  missWarn:'Vous pouvez quand même produire le PDF, mais un formulaire incomplet risque d’être refusé à la frontière.',
  mailHint:'accompagnateur, organisateur du séjour…',
- recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Le plus sûr :</b> imprimez le formulaire et ${d.sigt?'gardez-le tel quel ou ':''}<b>signez-le à la main</b>. L’enfant doit avoir sur lui <b>l’original</b> du formulaire signé, <b>la copie de votre pièce d’identité</b> (jointe à la fin du PDF) et <b>sa propre pièce d’identité</b> (carte d’identité ou passeport${clean1(d.dest)?', selon les règles du pays de destination : '+esc(clean1(d.dest)):''}).</p>
+ recapAfter:()=>`<div class="note" style="margin-top:16px"><p><b>Imprimez le formulaire et signez-le au stylo.</b> Une signature au doigt ou une copie peuvent être refusées à la frontière. L’enfant doit avoir sur lui <b>l’original</b> du formulaire signé, <b>la copie de votre pièce d’identité</b> (jointe à la fin du PDF) et <b>sa propre pièce d’identité</b> (carte d’identité ou passeport${clean1(d.dest)?', selon les règles du pays de destination : '+esc(clean1(d.dest)):''}).</p>
   <p style="font-size:13px;color:var(--mute);margin-top:8px">Le formulaire officiel peut aussi être rempli sur service-public.fr. Cette appli est indépendante de l’administration.</p></div>`,
  fname:()=>{const n=fnPart(d.e_nom);return `Autorisation_sortie_territoire${n?'_'+n:''}_${d.le||today}.pdf`},
  mail(){return {to:clean1(d.mailto),subj:`Autorisation de sortie du territoire — ${astEnfant()}`,
-  body:`Bonjour,\n\nVeuillez trouver ci-joint l’autorisation de sortie du territoire (Cerfa 15646*01) de ${astEnfant()||'mon enfant'}${clean1(d.dest)?` pour son séjour à destination de ${clean1(d.dest)}`:''}, valable jusqu’au ${fr(d.fin)||'…'}, avec la copie de ma pièce d’identité.\n\nCordialement,\n${[d.p_prenom,d.p_nom&&d.p_nom.toUpperCase()].filter(Boolean).map(clean1).join(' ')}`}},
+  body:`Bonjour,\n\nVeuillez trouver ci-joint l’autorisation de sortie du territoire (Cerfa 15646*01) de ${astEnfant()||'mon enfant'}${clean1(d.dest)?` pour son séjour à destination de ${clean1(d.dest)}`:''}, valable jusqu’au ${fr(d.fin)||'…'}, avec la copie de ma pièce d’identité. Ce PDF n’est pas signé : l’enfant aura sur lui l’original signé au stylo.\n\nCordialement,\n${[d.p_prenom,d.p_nom&&d.p_nom.toUpperCase()].filter(Boolean).map(clean1).join(' ')}`}},
  async build(){
   const {PDFDocument,StandardFonts}=PDFLib;
   const r=await fetch('cerfa_15646.pdf');if(!r.ok)throw new Error('formulaire introuvable');
@@ -2155,7 +2168,7 @@ const AST={
   for(const b of ['Imprimer1','Réinitialiser1']){try{form.removeField(form.getButton(AST_F+b+'[0]'))}catch(e){}}
   form.updateFieldAppearances(font);form.flatten();
   const pg=doc.getPages()[0];
-  const s=sigImg('sig');if(s){const im=await doc.embedPng(s.u),k=Math.min(86/im.width,40/im.height);pg.drawImage(im,{x:447,y:258,width:im.width*k,height:im.height*k})}
+  // pas de signature au doigt : l'original signé au stylo est demandé
   const photos=myPh();if(photos.length){
    const W=595.28,H=841.89,M=40,bw=W-2*M,bh=330;const p2=doc.addPage([W,H]);
    p2.drawText(enc('Copie du document justifiant l’identité du signataire'),{x:M,y:H-50,size:12,font:bold,color:INK()});
@@ -2833,7 +2846,7 @@ const ONLY=window.ATTEST_ONLY&&DOCS[window.ATTEST_ONLY]?window.ATTEST_ONLY:null;
 const EXTRA=ONLY?[].concat(window.ATTEST_ONLY_EXTRA||[]).filter(x=>DOCS[x]&&x!==ONLY):[];
 {const v=ONLY||new URLSearchParams(location.search).get('doc')||(ONLY?null:localStorage.getItem('attest_view2'));if(DOCS[v])open(v)}
 
-const sigHTML=hint=>`<div class="f"><span class="lab">Votre signature</span><canvas class="sig" id="sigT"></canvas><div class="sigbar"><span>${hint}</span><button type="button" class="link" data-clear="sig">Effacer</button></div></div>`;
+const sigHTML=(hint,genre='lettre',plus='')=>sigChoix(genre,plus)+`<div class="f"><span class="lab">Votre signature</span><canvas class="sig" id="sigT"></canvas><div class="sigbar"><span>${hint}</span><button type="button" class="link" data-clear="sig">Effacer</button></div></div>`;
 function fieldHTML(f){
  if(f.row){if(f.if&&!f.if(d))return '';return `<div class="row">${f.row.map(fieldHTML).join('')}</div>`}
  if(f.if&&!f.if(d))return '';
@@ -2920,7 +2933,7 @@ function recapHTML(){
  return `${m.length?`<div class="note warn"><p class="miss">À compléter : ${esc(m.join(', '))}.</p><p>${doc.missWarn}</p></div>`:''}
  ${doc.recapBefore?doc.recapBefore():''}${doc.actionsTop?act:''}
  <div class="recap">${groups}</div>
- ${doc.actionsTop?'':act}${Agenda.html(reminders())}${FLAT.some(f=>f.k==='dnom')?lrarBlock():''}${doc.recapAfter?doc.recapAfter():''}${doc.actionsTop?'':'<div id="out"></div>'}`;
+ ${doc.actionsTop?'':act}${Agenda.html(reminders())}${(FLAT.some(f=>f.k==='dnom')&&lrarBlock())||sigReste()}${doc.recapAfter?doc.recapAfter():''}${doc.actionsTop?'':'<div id="out"></div>'}`;
 }
 
 document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k||!doc)return;
@@ -2998,7 +3011,7 @@ function bindRecap(){
  $('#dl').onclick=e=>busy(e.currentTarget,false,async b=>say(await saveBytes(b,false)));
  const mb=$('#model');if(mb)mb.onclick=e=>busy(e.currentTarget,true,async b=>say(await saveBytes(b,true)+' Imprimez aussi le Cerfa vierge (service-public.fr) et recopiez-y le texte à la main.'));
  $('#mail').onclick=e=>busy(e.currentTarget,false,async b=>say(await sendMail(b,doc.mail(),'Envoyer le document')));
- const ld=$('#lrar-dl');if(ld)ld.onclick=e=>busy(e.currentTarget,false,async b=>say(await saveBytes(b,false)+' Ouvrez ensuite le service choisi ci-dessus et joignez ce PDF.'));
+ const ld=$('#lrar-dl');if(ld)ld.onclick=e=>busy(e.currentTarget,false,async b=>say(await saveBytes(b,false)+(d.sigt?' Ouvrez ensuite le service choisi ci-dessus et joignez ce PDF.':' Pour signer à la main : imprimez la lettre, signez-la, scannez-la, puis déposez ce fichier sur le service choisi ci-dessus.')));
  const lc=$('#lrar-copy');if(lc)lc.onclick=async()=>{const t=lrarAddr();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){try{const r=document.createRange();r.selectNodeContents($('#lrar-addr'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);ok=document.execCommand('copy')}catch(x){}}lc.textContent=ok?'✓ Adresse copiée':'Sélectionnez l’adresse et copiez-la';setTimeout(()=>lc.textContent='Copier l’adresse du destinataire',2500)};
 }
 
