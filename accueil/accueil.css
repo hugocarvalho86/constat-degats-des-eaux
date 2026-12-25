@@ -10,7 +10,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .noir{background:var(--n);color:#fff}
 .haut{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:16px;padding-bottom:16px}
 .logo{display:flex;align-items:center;gap:10px;font-size:22px;color:#fff;text-decoration:none}
-.logo i{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--j);color:var(--n);font-style:normal;font-size:21px}
+.logo i{display:block;width:36px;height:36px;border-radius:50%;background:#fff url(../vitfix-96.png) center/100% no-repeat;color:transparent;overflow:hidden;font-style:normal;font-size:0}
 .logo em{font-style:normal;color:var(--j)}
 .haut nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .haut nav a{color:#fff;text-decoration:none;padding:10px 12px;font-size:16px;white-space:nowrap}
