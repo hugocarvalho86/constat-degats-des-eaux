@@ -276,7 +276,7 @@ function letter(){
   suite=`Je vous rappelle que la présente mise en demeure fait courir les intérêts au taux légal sur cette somme (article 1344-1 du code civil).`;
  }else if(ty==='depot'){
   objet='restitution du dépôt de garantie';
-  L.push(`J’ai été locataire du logement situé ${clean1(d.bail)||'…'}, que j’ai quitté${eLE()} le ${fr(d.sortie)||'…'}, date de l’état des lieux de sortie et de la remise des clés. Je vous avais versé un dépôt de garantie de ${money(d.depot)||'…'}.`);
+  L.push(`J’ai été locataire du logement situé ${clean1(d.bail)||'…'}, que j’ai quitté le ${fr(d.sortie)||'…'}, date de l’état des lieux de sortie et de la remise des clés. Je vous avais versé un dépôt de garantie de ${money(d.depot)||'…'}.`);
   L.push(d.edl==='oui'?`L’état des lieux de sortie étant conforme à l’état des lieux d’entrée, vous deviez me restituer ce dépôt dans un délai d’un mois (article 22 de la loi n° 89-462 du 6 juillet 1989).`:`Le dépôt de garantie devait m’être restitué dans un délai de deux mois, déduction faite des seules sommes dûment justifiées (article 22 de la loi n° 89-462 du 6 juillet 1989).`);
   if(clean1(d.recit))L.push(clean1(d.recit));
   L.push(`À ce jour, ce délai est dépassé et je n’ai rien reçu.`);
