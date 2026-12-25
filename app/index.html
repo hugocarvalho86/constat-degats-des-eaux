@@ -17,6 +17,8 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 header{background:#0d0d0d;color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 22px max(5vw,16px,env(safe-area-inset-left));position:relative;overflow:hidden}
+/* Appli : fond noir fixe sous l'heure et les icônes du téléphone (hauteur nulle sur le web) */
+body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#0d0d0d;z-index:60}
 header h1{font:800 clamp(22px,5vw,30px)/1.05 Archivo,sans-serif;margin:0 0 4px;text-wrap:balance}
 header p{margin:0;opacity:.85;font-size:14px}
 header{padding-right:max(76px,5vw);border-bottom:0}
@@ -57,6 +59,7 @@ nav .in{max-width:640px;width:100%;display:flex;gap:10px}
 .btn:disabled{opacity:.5}
 .recap{display:grid;gap:10px}
 .recap section{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.declare{margin:0 0 16px}.declare section{background:var(--card)}
 .recap h3{font:700 15px Archivo,sans-serif;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center}
 .recap dl{margin:0;font-size:14px}
 .recap dt{color:var(--mute);font-size:13px;margin-top:6px}.recap dd{margin:0;overflow-wrap:anywhere;font-weight:500}
@@ -593,10 +596,10 @@ function otherHTML(P){
  if(d['sig'+P])return '';
  const n=skipP(P),sh=Acc.shareInfo(),go=(lab,pri)=>`<button type="button" class="btn${pri?' pri':''}" data-go="${n}" style="width:100%">${lab}</button>`;
  const dj=t=>new Date(t).toLocaleDateString('fr-FR');
- if(sh)return `<div class="note shared" role="status" style="margin:0 0 14px"><p style="margin:0 0 6px"><b>✓ Lien déjà créé pour ${sh.role==='syndic'?'le syndic':'le voisin'} le ${dj(sh.createdAt)}.</b></p><p style="margin:0 0 10px">Dès que la partie ${P} sera remplie et signée, elle apparaîtra ici. Lien valable jusqu’au ${dj(sh.expiresAt)}.</p><div class="stack">${go(`Continuer à l’étape ${n+1}`,1)}<button type="button" class="btn" data-acc="rshare" style="width:100%">Voir ou renvoyer le lien</button></div></div>`;
+ if(sh)return `<div class="note shared" role="status" style="margin:0 0 14px"><p style="margin:0 0 6px"><b>✓ Lien déjà créé pour ${sh.role==='syndic'?'le syndic':'le voisin'} le ${dj(sh.createdAt)}.</b></p><p style="margin:0 0 10px">Dès que la partie ${P} sera remplie et signée, elle apparaîtra ici. Lien valable jusqu’au ${dj(sh.expiresAt)}.</p><div class="stack">${go(`Continuer à l’étape ${n+1}`,1)}<button type="button" class="btn" data-acc="rshare" style="width:100%">Voir ou renvoyer le lien</button></div><div id="accsend"></div></div>`;
  const R=d._route,who=R==='syndic'?[['syndic','au syndic']]:R==='voisin'||R==='moi'?[['voisin','au voisin']]:[['voisin','au voisin'],['syndic','au syndic']];
  const t=R==='syndic'?'Le syndic n’est pas avec vous ?':R==='voisin'||R==='moi'?'Votre voisin n’est pas avec vous ?':'Le voisin ou le syndic n’est pas avec vous ?';
- return `<div class="note" style="margin:0 0 14px"><p style="margin:0 0 6px"><b>${t}</b></p><p style="margin:0 0 10px">Envoyez-lui le constat par un lien : il remplira la partie ${P} et signera depuis son téléphone. Vous continuez le reste sans attendre.</p><div class="stack">${who.map(([r,l])=>`<button type="button" class="btn pri" data-acc="rshare" data-role="${r}" style="width:100%">Envoyer le lien ${l}</button>`).join('')}${go(`Passer à l’étape ${n+1} sans envoyer`)}</div><p style="margin:10px 0 0;font-size:14px">Vous pourrez aussi envoyer le lien à la fin du constat. Si vous êtes ensemble, remplissez les cases ci-dessous.</p></div>`}
+ return `<div class="note" style="margin:0 0 14px"><p style="margin:0 0 6px"><b>${t}</b></p><p style="margin:0 0 10px">Envoyez-lui le constat par un lien : il remplira la partie ${P} et signera depuis son téléphone. Vous continuez le reste sans attendre.</p><div class="stack">${who.map(([r,l])=>`<button type="button" class="btn pri" data-acc="rshare" data-role="${r}" style="width:100%">Envoyer le lien ${l}</button>`).join('')}${go(`Passer à l’étape ${n+1} sans envoyer`)}</div><div id="accsend"></div><p style="margin:10px 0 0;font-size:14px">Vous pourrez aussi envoyer le lien à la fin du constat. Si vous êtes ensemble, remplissez les cases ci-dessous.</p></div>`}
 /* Choix d'une question : liste fixe, ou fonction des réponses (ex. légende de l'origine selon le parcours) */
 const opts=f=>typeof f.o==='function'?f.o(d):f.o;
 function render(){
@@ -616,6 +619,7 @@ function render(){
  h+=s.fields.map(fieldHTML).join('');
  if(s.delai)h+=delaiHTML();
  if(s.items)h+=itemsHTML();
+ if(s.sign&&mode==='part')h+=Acc.declared();
  if(s.sign)h+=s.sign.map(P=>`<div class="f"><span class="lab">${P==='D'?'Votre signature':`<span class="tag ${P}">${P}</span>Signature partie ${P}${mode==='part'?' : ma signature':mode==='constat'&&SIGLAB[d._route]?' : '+SIGLAB[d._route][P]:''}`}</span><canvas class="sig" id="sig${P}" data-p="${P}"></canvas><div class="sigbar"><span>Signez avec le doigt</span><button type="button" class="link" data-clear="${P}">Effacer</button></div></div>`).join('');
  if(s.photos)h+=photosHTML();
  if(s.recap)h+=recapHTML();
@@ -1041,8 +1045,9 @@ function setMode(m){
  IDB.all().then(a=>{if(mode!==m)return;photos=(a||[]).sort((x,y)=>x.t-y.t);if(photos.length&&(STEPS[cur].photos||STEPS[cur].recap))render()}).catch(()=>{});
 }
 function mailParts(){
- const subj=`Constat amiable dégât des eaux — ${d.adresse?clean1(d.adresse):''} — ${fr(d.date)}`;
- const body=`Bonjour,\n\nVeuillez trouver ci-joint le constat amiable dégât des eaux du ${fr(d.date)||'…'} concernant ${clean1(d.adresse)||'…'}.\n\nPartie A : ${d.A_nom||'…'}${d.A_assureur?' (assureur : '+d.A_assureur+')':''}\nPartie B : ${d.B_nom||'…'}${d.B_assureur?' (assureur : '+d.B_assureur+')':''}${photos.length?`\n\n${photos.length} photo${photos.length>1?'s':''} du sinistre en annexe du PDF.`:''}\n\nCordialement,`;
+ const adr=clean1(d.adresse),le=fr(d.date);
+ const subj=['Constat amiable dégât des eaux',adr,le].filter(Boolean).join(' — ');
+ const body=`Bonjour,\n\nVeuillez trouver ci-joint le constat amiable dégât des eaux${le?' du '+le:''}${adr?' concernant '+adr:''}.\n\nPartie A : ${d.A_nom||'…'}${d.A_assureur?' (assureur : '+d.A_assureur+')':''}\nPartie B : ${d.B_nom||'…'}${d.B_assureur?' (assureur : '+d.B_assureur+')':''}${photos.length?`\n\n${photos.length} photo${photos.length>1?'s':''} du sinistre en annexe du PDF.`:''}\n\nCordialement,`;
  return {subj,body,to:(d.mailto||'').trim()};
 }
 /* Demande de devis à l'entreprise partenaire, pour une partie qui a subi des dommages */
@@ -1096,17 +1101,17 @@ async function sendMail(bytes,parts,dialog){
 }
 
 function bindRecap(){
- Agenda.bind(reminders());
+ Agenda.bind(reminders());Ads.prepare();
  const out=$('#out'),say=(t,err)=>out.innerHTML=`<div class="msg${err?' err':''}">${t}</div>`;
  const busy=async(b,fn)=>{const lab=b.textContent;b.disabled=true;b.textContent='Génération…';try{await fn(await buildPDF());Stats.ev('document_pdf',{document:mode})}catch(e){if(cancelled(e))say('Envoi annulé.');else say('Impossible de terminer : '+esc(e&&e.message||e),1)}b.disabled=false;b.textContent=lab};
  $('#dl').onclick=e=>busy(e.currentTarget,async bytes=>{
   if(NATIVE){
-   try{await nativeSave(bytes);say(M().saved(fname()));return}
+   try{await nativeSave(bytes);say(M().saved(fname()));await Ads.gate();return}
    catch(err){await nativeSend(bytes,{...M().mail(),to:''},'Enregistrer le PDF');say('Enregistrement direct impossible : choisissez où enregistrer le PDF (Fichiers, Drive…).');return}
   }
   const url=webDownload(bytes);say('Si le téléchargement ne démarre pas, <a href="'+url+'" target="_blank" rel="noopener">ouvrez le PDF ici</a>.');
  });
- $('#mail').onclick=e=>busy(e.currentTarget,async bytes=>{say(await sendMail(bytes,M().mail(),mode==='decl'?'Envoyer la déclaration':mode==='contest'?'Envoyer la contestation':'Envoyer le constat'));Stats.ev('document_mail',{document:mode});Acc.sent()});
+ $('#mail').onclick=e=>busy(e.currentTarget,async bytes=>{await Ads.gate();say(await sendMail(bytes,M().mail(),mode==='decl'?'Envoyer la déclaration':mode==='contest'?'Envoyer la contestation':'Envoyer le constat'));Stats.ev('document_mail',{document:mode});Acc.sent()});
  const ld=$('#lrar-dl');if(ld)ld.onclick=()=>$('#dl').click();
  const lc=$('#lrar-copy');if(lc)lc.onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(lrarAddr());ok=true}catch(e){try{const r=document.createRange();r.selectNodeContents($('#lrar-addr'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);ok=document.execCommand('copy')}catch(x){}}lc.textContent=ok?'✓ Adresse copiée':'Sélectionnez l’adresse et copiez-la';setTimeout(()=>lc.textContent='Copier l’adresse de l’assureur',2500)};
  document.querySelectorAll('[data-devis]').forEach(b=>b.onclick=e=>busy(e.currentTarget,async bytes=>{say(await sendMail(bytes,devisParts(b.dataset.devis),'Demander un devis'));Stats.ev('demande_devis',{document:mode})}));
@@ -1142,6 +1147,47 @@ const Stats=(()=>{
  const ev=(name,params)=>{try{if(on&&F)F.logEvent({name,params:params||{}}).catch(()=>{});else if(webOk())window.gtag('event',name,params||{})}catch(e){}};
  const screen=n=>{if(on&&F)F.setCurrentScreen({screenName:n}).catch(()=>{})};
  return {init,ev,screen};
+})();
+/* Publicité (appli Android seulement) : une pub plein écran, à la fin d'un document (étape récapitulatif), jamais ailleurs.
+   Consentement Google (UMP) : état lu au lancement sans rien afficher ; formulaire affiché à la 1re arrivée sur le récapitulatif, pas pendant l'urgence. */
+const Ads=(()=>{
+ const A=NATIVE&&CAP.Plugins&&CAP.Plugins.AdMob;
+ const PROD='ca-app-pub-5405085918436600/9479319900',TEST='ca-app-pub-3940256099942544/1033173712',GAP=3*60*1000;
+ let info=null,started=false,test=true,ready=false,loaded=false,loading=null,last=0;
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ function load(){if(!ready||loaded)return Promise.resolve();if(!loading)loading=A.prepareInterstitial({adId:test?TEST:PROD,isTesting:test}).then(()=>{loaded=true}).catch(()=>{}).finally(()=>{loading=null});return loading}
+ function link(c){
+  if(c.privacyOptionsRequirementStatus!=='REQUIRED'||document.getElementById('adpriv'))return;
+  const l=document.createElement('p');l.style.cssText='text-align:center;font-size:12.5px;margin:8px 0 0;color:var(--mute,#55697a)';
+  l.innerHTML='<a href="#" id="adpriv">Choix de confidentialité (publicités)</a>';document.querySelector('main').appendChild(l);
+  l.firstChild.onclick=e=>{e.preventDefault();A.showPrivacyOptionsForm().catch(()=>{})};
+ }
+ function init(){if(A)info=A.requestConsentInfo().then(c=>{link(c);return c}).catch(()=>null)}
+ async function prepare(){
+  if(!A||started||!info)return;started=true;   // info absent : dessin du formulaire au lancement, derrière l’accueil
+  try{
+   try{const i=await CAP.Plugins.App.getInfo();test=!i||!i.version||/test/i.test(i.version)}catch(e){test=true}   // vraies pubs seulement dans la version Google Play
+   let c=await info;if(!c){started=false;init();return}   // hors ligne : nouvel essai au prochain récapitulatif
+   if(c.isConsentFormAvailable&&c.status==='REQUIRED'){c=await A.showConsentForm();link(c)}
+   if(!c.canRequestAds)return;
+   await A.initialize({initializeForTesting:test});ready=true;load();
+  }catch(e){}
+ }
+ /* Montre au plus une pub toutes les 3 minutes, puis rend la main. Ne bloque jamais le PDF ni le mail. */
+ async function gate(){try{
+  if(!ready||Date.now()-last<GAP)return;
+  if(!loaded){await Promise.race([load(),wait(3000)]);if(!loaded){last=Date.now();return}}
+  loaded=false;
+  await new Promise(res=>{
+   let done=false,hs=[];const fin=()=>{if(done)return;done=true;hs.forEach(h=>{try{h.remove()}catch(e){}});res()};
+   Promise.all([A.addListener('interstitialAdDismissed',fin),A.addListener('interstitialAdFailedToShow',fin)])
+    .then(a=>{hs=a;if(done)a.forEach(h=>{try{h.remove()}catch(e){}});return A.showInterstitial()})
+    .then(()=>{last=Date.now()}).catch(fin);
+   setTimeout(fin,45000);
+  });
+  load();
+ }catch(e){}}
+ return {init,prepare,gate};
 })();
 /* ---------- Accueil guidé : étapes principales, puis « D'où vient l'eau ? » mène à une 2e page adaptée ---------- */
 const ROUTES={
@@ -1532,6 +1578,8 @@ const Acc=(()=>{
  const SIMNOTE=Cloud.simulated?'<p class="simnote" role="note">Mode essai : serveur simulé, code 123456</p>':'';
  const emsg=e=>esc(e&&e.message||'Une erreur est survenue. Réessayez.');
  const say=(t,err,id)=>{const o=document.getElementById(id||'accout')||(view==='form'?$('#out'):null);if(o)o.innerHTML=t?`<div class="msg${err?' err':''}" role="status">${t}</div>`:''};
+ /* Constat vide : pas de lien à créer, on dit quoi remplir (message sous le bouton d'envoi, #accsend) */
+ const sayVide=()=>say('Votre constat est encore vide. Remplissez d’abord la date et l’adresse du sinistre et votre nom, puis envoyez le lien.',1,'accsend');
  const top=(lab,act,right)=>`<div class="acctop"><button type="button" class="link" data-acc="${act}">‹ ${lab}</button>${right||''}</div>`;
  const enqueue=fn=>{const p=chain.then(fn,fn);chain=p.catch(()=>{});return p};
  const roleL=r=>r==='syndic'?'le syndic':'le voisin',roleDu=r=>r==='syndic'?'du syndic':'du voisin';
@@ -1653,8 +1701,8 @@ const Acc=(()=>{
   if(mode!=='constat'||view!=='form'||!STEPS[cur]||!STEPS[cur].recap)return'';
   const z=localDz&&localDz.id===d._dossier?localDz:null,s=z&&z.share;let h='';
   if(!(d.sigA&&d.sigB))h+=user&&s&&s.status==='actif'
-   ?`<div class="card yel"><h3>En attente ${roleDu(s.role)}</h3><p>Lien envoyé le ${frT(s.createdAt)}, valable jusqu’au ${frT(s.expiresAt)}.</p><button class="btn pri" type="button" data-acc="rshare">Voir le lien de partage</button></div>`
-   :`<div class="card yel"><h3>Faire remplir l’autre partie</h3><p>Envoyez un lien au voisin ou au syndic. Il remplit sa partie et signe depuis son téléphone, sans installer l’appli.</p><button class="btn pri" type="button" data-acc="rshare">Créer le lien de partage</button></div>`;
+   ?`<div class="card yel"><h3>En attente ${roleDu(s.role)}</h3><p>Lien envoyé le ${frT(s.createdAt)}, valable jusqu’au ${frT(s.expiresAt)}.</p><button class="btn pri" type="button" data-acc="rshare">Voir le lien de partage</button><div id="accsend"></div></div>`
+   :`<div class="card yel"><h3>Faire remplir l’autre partie</h3><p>Envoyez un lien au voisin ou au syndic. Il remplit sa partie et signe depuis son téléphone, sans installer l’appli.</p><button class="btn pri" type="button" data-acc="rshare">Créer le lien de partage</button><div id="accsend"></div></div>`;
   if(user)h+=`<div class="card"><h3>Constat gardé dans votre compte</h3><p>${esc(user.email)}${z&&z.photos?' · '+nph(z.photos):''}</p><button class="btn" type="button" data-acc="hist">Mes dégâts des eaux</button><div id="accsync"></div></div>`;
   else if(!noCompte())h+=`<div class="card"><h3>Garder ce constat dans un compte</h3><p>Retrouvez ce constat, vos déclarations et vos prochains dégâts des eaux sur n’importe quel téléphone. C’est gratuit et facultatif.</p>
    <div class="stack"><button class="btn pri" type="button" data-acc="rsignup">Créer mon compte</button><button class="btn" type="button" data-acc="rno">Non merci, garder sur ce téléphone</button></div></div>`;
@@ -1710,7 +1758,7 @@ const Acc=(()=>{
  async function runAfter(){const a=after||{t:'hist'};after=null;
   if(a.t==='form')return backToForm();
   if(a.t==='voisin')return landing();
-  if(a.t==='share'){const r=await enqueue(()=>push('constat',true));if(r)return shareScr(r.dz,'form',a.role);return backToForm()}
+  if(a.t==='share'){const r=await enqueue(()=>push('constat',true));if(r)return shareScr(r.dz,'form',a.role);backToForm();return sayVide()}
   return hist()}
 
  /* ----- Mes dégâts des eaux ----- */
@@ -1884,6 +1932,22 @@ const Acc=(()=>{
  function thumbs(){const n=(info&&info.photos||[]).length;if(!n)return'';
   return `<p class="small" style="margin:12px 0 8px">${nph(n)} du sinistre${sph.length<n?(sphEnd?' : '+(n-sph.length)+' n’'+(n-sph.length>1?'ont':'a')+' pas pu être chargée'+(n-sph.length>1?'s':''):' (chargement…)'):''}</p>
    <div class="thumbs">${sph.map((p,i)=>`<figure><a href="${vurl(p)}" target="_blank" rel="noopener"><img src="${vurl(p)}" alt="Photo ${i+1}${p.cap?' : '+esc(p.cap):''}"></a>${p.cap?`<figcaption>${esc(p.cap)}</figcaption>`:''}</figure>`).join('')}</div>`}
+ /* Ce que l'autre personne a déclaré (dommages, origine, nature de la fuite), à relire avant de signer. Rien si le serveur ne l'envoie pas. */
+ function declared(){
+  if(!info||!info.cause)return'';
+  const r=info.resume||{},O=r.partie||'A',x={...info.cause,[O+'_dom']:r.dom,[O+'_domdesc']:r.domdesc},nom=clean1(info.declarant)||'l’autre personne',F=mkFlat([...party(O),...CSTEPS.filter(s=>!s.p)]),sd=d;
+  let v;d=x;try{v=k=>{const f=F.find(f=>f.k===k);return f&&(!f.if||f.if(x))?clean1(show(f)):''};
+   const dom=x[O+'_dom']==='oui'?v(O+'_domdesc')||'Oui, sans précision':x[O+'_dom']==='non'?'Aucun dommage déclaré':'';
+   const orig=x.orig==='ailleurs'?'Ailleurs'+(v('origprec')?' : '+v('origprec'):''):x.orig===O?'Chez '+nom:x.orig?(x._route==='syndic'||(info.role==='syndic'&&x._route!=='voisin')?'Dans les parties communes':info.role==='syndic'?'Chez le voisin':'Chez vous'):'';
+   const rows=[['Dommages chez '+nom,dom],['Origine de la fuite',orig],['Nature de la fuite',v('nat')],['Canalisation',[v('canal1'),v('canal2'),v('canal3')].filter(Boolean).join(', ')],['Infiltrations par',v('infil')],['Autre cause',v('autretxt')],
+    ['Cause identifiée',v('ident')],['Cause réparée',v('repar')],['Recherche de fuite',x.rech==='oui'&&v('rechqui')?'Oui, par '+v('rechqui'):v('rech')],
+    ['Entreprise mise en cause',x.entr==='oui'?[v('entrnom'),v('entrpq')].filter(Boolean).join(' — ')||'Oui, sans précision':'']].filter(r=>r[1]);
+   const vide=[!dom&&'ses dommages',!orig&&'l’origine de la fuite',!v('nat')&&'la nature de la fuite'].filter(Boolean),liste=vide.length>1?vide.slice(0,-1).join(', ')+' et '+vide[vide.length-1]:vide[0];
+   return `<div class="recap declare"><section><h3>Ce que ${esc(nom)} a déclaré</h3>${rows.length?`<dl>${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:''}
+    ${vide.length?`<p class="msg">${esc(nom[0].toUpperCase()+nom.slice(1))} n’a pas encore indiqué ${liste}. Demandez-lui de compléter le constat, puis rouvrez le lien avant de signer.</p>`:''}
+    <p style="font-size:14px;margin:8px 0 0">Relisez avant de signer. Si quelque chose est faux, ne signez pas et demandez une correction à ${esc(nom)}.</p></section></div>`}
+  finally{d=sd}
+ }
  const drawThumbs=()=>{const el=document.getElementById('accthumbs');if(el&&scr==='voisin')el.innerHTML=thumbs()};
  /* Photos pour le PDF final de la partie invitée (après rechargement de la page : celles gardées sur l'appareil) */
  async function sharedPhotos(){await sphP.catch(()=>{});if(sph.length)return sph;
@@ -1896,23 +1960,10 @@ const Acc=(()=>{
   page('voisin','Constat dégât des eaux',i.role==='syndic'?'Un occupant de l’immeuble vous demande de remplir votre partie':'Un voisin vous demande de remplir votre partie',
    `<div class="card"><h3>${esc(nom)} vous a envoyé un constat</h3><p>Dégât des eaux${i.date?' du '+fr(i.date):''}${a?(/^\d/.test(a)?' au ':' — ')+esc(a):''}. Remplissez la partie ${P} et signez : chacun recevra le PDF final.</p>
    <div class="stack"><button class="btn pri" type="button" data-acc="pfill">Voir et remplir ma partie</button>${user?'':'<button class="btn" type="button" data-acc="vsignup">Garder ce constat dans un compte</button>'}</div><p class="small">${user?'':'Le compte est gratuit et facultatif. '}Lien valable jusqu’au ${frT(i.expiresAt)}, pour une seule personne.</p></div>
-   <div class="card recap${O}"><h3><span class="tag ${O}">${O}</span>Partie de ${esc(clean1(i.declarant)||'l’autre personne')}</h3><p>${esc(res||'Informations non renseignées.')}</p>${r.dom?`<p><b>Dommages subis :</b> ${r.dom==='oui'?esc(clean1(r.domdesc)||'oui, sans précision'):'aucun'}</p>`:''}<div id="accthumbs">${thumbs()}</div></div>
-   ${causeHTML(i)}
+   <div class="card recap${O}"><h3><span class="tag ${O}">${O}</span>Partie de ${esc(clean1(i.declarant)||'l’autre personne')}</h3><p>${esc(res||'Informations non renseignées.')}</p><div id="accthumbs">${thumbs()}</div></div>
+   ${declared()}
    <div class="card"><h3>Vos données</h3><p style="font-size:14px">Les informations que vous saisissez sont gardées par Vitfix sur un serveur en Europe, pour établir ce constat. Elles sont visibles par ${esc(clean1(i.declarant)||'la personne qui vous a envoyé le lien')} et vous seulement. <a href="${PRIVACY}" target="_blank" rel="noopener">En savoir plus</a></p>
    ${user?`<p class="small">Vous êtes connecté : ${esc(user.email)}. Ce constat sera aussi visible dans votre compte.</p>`:''}</div>`);
- }
- /* Cause, origine et nature de la fuite déclarées : la partie invitée signe le même constat, elle les relit avant */
- function causeHTML(i){
-  if(!i.cause)return'';/* ancien serveur : rien à montrer plutôt qu'un faux « pas renseignées » */
-  const x=i.cause,P=i.party,O=P==='B'?'A':'B',nomO=clean1(i.declarant)||'l’autre partie';
-  const who=k=>k==='ailleurs'?'Ailleurs'+(clean1(x.origprec)?' : '+clean1(x.origprec):''):k===P?`Partie ${P} (vous)`:k===O?`Partie ${O} (${nomO})`:k;
-  const steps=CSTEPS.filter(st=>st.fields.some(f=>f.k==='rech'||f.k==='nat'||f.k==='entr'));
-  const rows=steps.flatMap(st=>st.fields.filter(f=>CAUSEK.includes(f.k)&&f.k!=='origprec'&&(!f.if||f.if(x))).map(f=>{
-   const v=x[f.k];if(v==null||v===''||(Array.isArray(v)&&!v.length))return null;
-   if(f.k==='orig')return[f.l,who(v)];
-   const o=f.o?(typeof f.o==='function'?f.o(x):f.o):null;
-   return[f.l.replace(/ \?$/,'').replace(/ \(une ou plusieurs réponses\)/,''),o?[].concat(v).map(y=>(o.find(p=>p[0]===y)||[,y])[1]).join(', '):clean1(v)]})).filter(Boolean);
-  return `<div class="card"><h3>Cause et origine indiquées par ${esc(nomO)}</h3>${rows.length?`<div class="recap"><dl>${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div><p class="small" style="margin-top:16px">Vous signez le même constat : si ces informations sont inexactes, prévenez ${esc(nomO)} avant de signer.</p>`:'<p>Pas encore renseignées.</p>'}</div>`;
  }
  function errScr(e){
   const T={expire:['Ce lien a expiré','Un lien de partage est valable 30 jours. Demandez à la personne qui vous l’a envoyé d’en créer un nouveau.'],
@@ -1975,7 +2026,7 @@ const Acc=(()=>{
    case'vsignup':login('signup',{t:'voisin'});break;
    case'rno':try{localStorage.setItem('constatDDE_nocompte','1')}catch(e){}drawCards();break;
    case'rshare':if(!user){login('signup',{t:'share',role:b.dataset.role});break}
-    {const r=await busy(b,'Un instant…',()=>enqueue(()=>push('constat',true)));if(r)await shareScr(r.dz,'form',b.dataset.role)}break;
+    {const r=await busy(b,'Un instant…',()=>enqueue(()=>push('constat',true)));if(r)await shareScr(r.dz,'form',b.dataset.role);else sayVide()}break;
    case'back':back();break;case'home':home();break;case'hist':await hist();break;case'compte':await compte();break;
    case'new':goHome();{const c=document.querySelector('#home .choix');if(c)c.closest('.step').scrollIntoView({behavior:'smooth'})}break;
    case'open':await detail(b.dataset.id);break;
@@ -2001,7 +2052,7 @@ const Acc=(()=>{
     flash='Votre compte a été supprimé. Ce qui est sur ce téléphone n’a pas été effacé.';home();break;
    case'pfill':pfill();break;
    case'fpdf':await finDoc(b,false);break;case'fmail':await finDoc(b,true);break;
-  }}catch(e){say(emsg(e),1,a==='del2'?'accout2':'accout')}
+  }}catch(e){say(emsg(e),1,a==='del2'?'accout2':a==='rshare'&&view==='form'?'accsend':'accout')}
  }
  document.addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b&&!b.disabled)act(b.dataset.acc,b)});
  document.addEventListener('submit',e=>{const f=e.target.dataset&&e.target.dataset.accform;if(f){e.preventDefault();submit(f,e.target)}});
@@ -2021,7 +2072,7 @@ const Acc=(()=>{
      if(localDz&&localDz.id===d._dossier&&localDz.share&&localDz.share.status==='actif'&&view==='form'&&STEPS[cur]&&STEPS[cur].p===otherP())keepScroll()})}
    return null}
   const s=localDz.share;return s&&s.status==='actif'?s:null}
- return {init,homeCard,cards,onRecap,sent,flush,photoGone,openLink,landing,psend,back,shareInfo,get user(){return user}};
+ return {init,homeCard,cards,onRecap,sent,flush,photoGone,openLink,landing,psend,back,shareInfo,declared,lien:()=>info,get user(){return user}};
 })();
 
 setMode(mode);
@@ -2033,8 +2084,16 @@ if(tok0)Acc.openLink(tok0);else if(fromLink)showView('form');else goHome();
 Acc.init();
 window.addEventListener('hashchange',()=>{const t=tokFromHash();if(t)Acc.openLink(t)});
 Stats.init();
+Ads.init();
 window.addEventListener('resize',()=>{if(STEPS[cur].sign)STEPS[cur].sign.forEach(setupSig)});
-window.__cdde={build:()=>buildPDF(),letter:()=>dletter(),cletter:()=>cletter(),setMode};
+/* Clavier ouvert : la barre du bas remonte avec lui ; la case en cours de saisie doit rester au-dessus */
+function showField(){
+ const e=document.activeElement,n=$('#fnav').getBoundingClientRect();
+ if(n.height&&e&&e.matches('textarea,input:not([type=radio]):not([type=checkbox]):not([type=file])')&&e.getBoundingClientRect().bottom>n.top)e.scrollIntoView({block:'center'});
+}
+window.addEventListener('resize',showField);
+document.addEventListener('focusin',()=>setTimeout(showField));
+window.__cdde={build:()=>buildPDF(),letter:()=>dletter(),cletter:()=>cletter(),mail:()=>mailParts(),lien:()=>Acc.lien(),setMode};
 
 /* Bouton retour Android = étape précédente ; à la 1re étape ou sur la 2e page, retour à l'accueil ; quitte l'appli depuis l'accueil */
 if(NATIVE&&CAP.Plugins.App){
