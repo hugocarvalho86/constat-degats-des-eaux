@@ -11,7 +11,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
 .top .in{max-width:760px;margin:0 auto;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .top a{color:#fff;text-decoration:none;font-weight:700}
 .top .logo{display:flex;align-items:center;gap:10px;font-size:22px}
-.logo i{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--j);color:var(--n);font-style:normal;font-size:21px}
+.logo i{display:block;width:36px;height:36px;border-radius:50%;background:#fff url(vitfix-96.png) center/100% no-repeat;color:transparent;overflow:hidden;font-style:normal;font-size:0}
 .logo em{font-style:normal;color:var(--j)}
 .top nav a{font-weight:500;margin-left:20px;font-size:16px}
 .top nav a:hover{text-decoration:underline;text-decoration-color:var(--t);text-decoration-thickness:3px;text-underline-offset:6px}
