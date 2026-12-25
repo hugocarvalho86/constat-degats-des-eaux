@@ -2846,7 +2846,16 @@ function quota(on){let q=document.getElementById('quota');if(!on){if(q)q.remove(
 const save=()=>{if(!doc)return;try{localStorage.setItem(doc.key,JSON.stringify(d));quota(false)}catch(e){quota(true)}};
 const ONLY=window.ATTEST_ONLY&&DOCS[window.ATTEST_ONLY]?window.ATTEST_ONLY:null;
 const EXTRA=ONLY?[].concat(window.ATTEST_ONLY_EXTRA||[]).filter(x=>DOCS[x]&&x!==ONLY):[];
-{const v=ONLY||new URLSearchParams(location.search).get('doc')||(ONLY?null:localStorage.getItem('attest_view2'));if(DOCS[v])open(v)}
+/* Site vitfix.fr : l'état des lieux se fait dans son propre outil (window.ATTEST_EDL_URL, posé par index.html). Même adresse, donc même mémoire du navigateur :
+   un état des lieux déjà commencé s'y retrouve, avec ses photos, et y reste gratuit (« legacy » dans edl-mobile-cloud.js). Rien n'est effacé ici. */
+const EDL_URL=!ONLY&&window.ATTEST_EDL_URL||'';
+const edlDeja=()=>{if(edlArch().length)return true;try{const x=JSON.parse(localStorage.getItem(EDL.key)||'null');return !!x&&(+x._step>=1||!!clean1(x.logadr)||Array.isArray(x.rooms))}catch(e){return false}};
+/* Cet outil ne fait sa liste des dossiers gratuits qu'à son premier chargement (edl_homes_v1). Ce qui a été rempli ici ensuite y est ajouté : les entrées archivées et le dossier en cours.
+   Sans compte, il s'arrête à l'étape 2 : une adresse ou des pièces prouvent un dossier rempli ici. Une sortie reprise d'une entrée (refId) suit cette entrée, elle n'est pas ajoutée. */
+if(EDL_URL)try{const h=JSON.parse(localStorage.getItem('edl_homes_v1')||'null'),x=JSON.parse(localStorage.getItem(EDL.key)||'null');if(h&&Array.isArray(h.legacy)){
+ const n=[...edlArch().map(a=>a.edlId),x&&!x.refId&&(clean1(x.logadr)||Array.isArray(x.rooms))?x.edlId:''].filter(i=>i&&!h.legacy.includes(i)&&!(h.opened||[]).includes(i));
+ if(n.length){h.legacy=[...new Set([...h.legacy,...n])];localStorage.setItem('edl_homes_v1',JSON.stringify(h))}}}catch(e){}
+{const q=new URLSearchParams(location.search).get('doc'),v=ONLY||q||localStorage.getItem('attest_view2');if(v==='edl'&&EDL_URL){if(q)location.replace(EDL_URL)}else if(DOCS[v])open(v)}
 
 const sigHTML=(hint,genre='lettre',plus='')=>sigChoix(genre,plus)+`<div class="f"><span class="lab">Votre signature</span><canvas class="sig" id="sigT"></canvas><div class="sigbar"><span>${hint}</span><button type="button" class="link" data-clear="sig">Effacer</button></div></div>`;
 function fieldHTML(f){
@@ -2863,8 +2872,8 @@ function fieldHTML(f){
 function homeHTML(){
  const byId=Object.fromEntries(CATALOG.map(c=>[c.id,c])),seen=new Set(CATS.flatMap(x=>x[1]));
  const groups=CATS.map(([n,ids])=>[n,ids.map(i=>byId[i]).filter(Boolean)]).concat([['Autres documents',CATALOG.filter(c=>!seen.has(c.id))]]).filter(g=>g[1].length);
- const card=c=>`<button type="button" class="card" ${c.soon?'disabled':`data-open="${c.id}"`} data-q="${esc(' '+qWords(c.t+' '+c.s+' '+(KW[c.id]||'')).join(' '))}"><h3>${esc(c.t)}</h3><span>${esc(c.s)}</span>${c.soon?'<i>Bientôt</i>':''}</button>`;
- return `<div id="cards">${groups.map(([n,l])=>`<section class="cat"><h2>${esc(n)}</h2><div class="cards">${l.map(card).join('')}</div></section>`).join('')}</div>
+ const card=c=>c.id==='edl'&&EDL_URL?`<a class="card" style="text-decoration:none" href="${EDL_URL}" data-q="${esc(' '+qWords(c.t+' '+c.s+' '+(KW[c.id]||'')).join(' '))}"><h3>${esc(c.t)}</h3><span>${esc(c.s)}</span><i>Outil à part : compte par e-mail, premier logement gratuit, puis 4,99 € par logement</i></a>`:`<button type="button" class="card" ${c.soon?'disabled':`data-open="${c.id}"`} data-q="${esc(' '+qWords(c.t+' '+c.s+' '+(KW[c.id]||'')).join(' '))}"><h3>${esc(c.t)}</h3><span>${esc(c.s)}</span>${c.soon?'<i>Bientôt</i>':''}</button>`;
+ return `${EDL_URL&&edlDeja()?`<div class="note" id="edlici"><p><b>Votre état des lieux est toujours enregistré dans ce navigateur.</b> Il s’ouvre maintenant dans l’outil État des lieux.</p><p><a href="${EDL_URL}">Ouvrir mon état des lieux</a></p></div>`:''}<div id="cards">${groups.map(([n,l])=>`<section class="cat"><h2>${esc(n)}</h2><div class="cards">${l.map(card).join('')}</div></section>`).join('')}</div>
  <div class="noresult" id="noresult" hidden><p><b>Aucun document ne correspond à votre recherche.</b></p><p>Essayez un autre mot : « loyer », « banque », « travail », « voisin »… ou <button type="button" class="link" id="qclear">voir tous les documents</button>.</p></div>
  <p class="indep"><b>Application indépendante</b>, éditée par Vitfix. Elle n’est ni éditée ni validée par l’administration française. Les formulaires officiels et leurs notices sont disponibles gratuitement sur service-public.fr. Cette application ne remplace pas le conseil d’un avocat.</p>
  <details class="indep"><summary><b>Sources officielles</b></summary><p>Les informations de l’appli sont tirées de ces sources publiques :</p><ul>${CATALOG.filter(c=>SOURCES[c.id]&&!c.soon).map(c=>`<li>${esc(c.t)} : ${srcA(SOURCES[c.id])}</li>`).join('')}</ul></details>${Ads.hasPrivacy()?'<p class="indep"><button type="button" class="link" id="adpriv">Choix de confidentialité (publicités)</button></p>':''}`;
