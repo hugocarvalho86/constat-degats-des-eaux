@@ -1,5 +1,5 @@
-const C='constat-dde-202612162300';
-const F=["./","apple-touch-icon.png","constat.pdf","fonts/archivo-latin-500-normal.woff2","fonts/archivo-latin-700-normal.woff2","fonts/archivo-latin-800-normal.woff2","fonts/fonts.css","fonts/inter-latin-400-normal.woff2","fonts/inter-latin-500-normal.woff2","fonts/inter-latin-600-normal.woff2","icon-192.png","icon-512.png","manifest.webmanifest","pdf-lib.min.js"];
+const C='constat-dde-b3-202612251700';
+const F=["./","../vitfix-96.png","apple-touch-icon.png","constat.pdf","fonts/archivo-latin-500-normal.woff2","fonts/archivo-latin-700-normal.woff2","fonts/archivo-latin-800-normal.woff2","fonts/fonts.css","fonts/inter-latin-400-normal.woff2","fonts/inter-latin-500-normal.woff2","fonts/inter-latin-600-normal.woff2","icon-192.png","icon-512.png","manifest.webmanifest","pdf-lib.min.js"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;
