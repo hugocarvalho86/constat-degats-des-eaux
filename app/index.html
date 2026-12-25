@@ -307,8 +307,12 @@ const party=P=>[
 const CAUSEK=['_route','rech','rechqui','ident','repar','orig','origprec','nat','canal1','canal2','canal3','infil','autretxt','entr','entrpq','entrnom'];
 /* Légende des cases A / B de « L'origine est située chez », selon le choix fait à l'accueil */
 const ORIGLAB={voisin:['chez moi','chez le voisin'],syndic:['chez moi','dans les parties communes'],moi:['chez le voisin touché','chez moi']};
+/* Légende réelle : si, dans le parcours « parties communes », B s'est déclaré locataire ou propriétaire, B est une personne et non les parties communes */
+const origLab=x=>{const L=[...(ORIGLAB[x._route]||['chez la personne qui a subi les dégâts','chez l’autre partie (voisin, parties communes…)'])],n=clean1(x.B_nom);
+ if(x._route==='syndic'&&(x.B_qual==='loc'||x.B_qual==='prop'))L[1]=n?'chez '+n:'chez l’autre partie';return L};
 /* Note à côté de « Signature partie A / B », selon le choix fait à l'accueil */
 const SIGLAB={voisin:{A:'ma signature',B:'le voisin'},syndic:{A:'ma signature',B:'le syndic'},moi:{A:'le voisin touché',B:'ma signature'}};
+const sigLab=(x,P)=>P==='B'&&x._route==='syndic'&&(x.B_qual==='loc'||x.B_qual==='prop')?(clean1(x.B_nom)||'l’autre partie'):SIGLAB[x._route][P];
 const CSTEPS=[
  {t:'Le sinistre',fields:[
   {k:'adresse',l:'Adresse complète du lieu du sinistre',ty:'area'},
@@ -324,7 +328,7 @@ const CSTEPS=[
   {k:'rechqui',l:'Par qui ?',ty:'text',if:x=>x.rech==='oui',sub:1},
   {k:'ident',l:'La cause est-elle identifiée ?',ty:'radio',o:YN},
   {k:'repar',l:'La cause est-elle réparée ?',ty:'radio',o:YN},
-  {k:'orig',l:'L’origine est située chez',ty:'radio',o:x=>{const L=ORIGLAB[x._route]||['chez la personne qui a subi les dégâts','chez l’autre partie (voisin, parties communes…)'];return [['A','A : '+L[0]],['B','B : '+L[1]],['ailleurs','Ailleurs']]}},
+  {k:'orig',l:'L’origine est située chez',ty:'radio',o:x=>{const L=origLab(x);return [['A','A : '+L[0]],['B','B : '+L[1]],['ailleurs','Ailleurs']]}},
   {k:'origprec',l:'Préciser',ty:'text',if:x=>x.orig==='ailleurs',sub:1}]},
  {t:'Nature de la fuite',fields:[
   {k:'nat',l:'Il s’agit de (une ou plusieurs réponses)',ty:'check',o:[['canal','Fuite sur canalisation'],['appareil','Fuite ou débordement d’appareil à effet d’eau (évier, lavabo, machine à laver, chaudière, cumulus…)'],['cheneau','Fuite ou débordement de chéneaux ou gouttières'],['infil','Infiltrations'],['gel','Gel'],['autre','Autre cause']],h:'Vous ne connaissez pas la nature de la fuite ? Choisissez « Autre cause » et écrivez « Je ne la connais pas ».'},
@@ -620,7 +624,7 @@ function render(){
  if(s.delai)h+=delaiHTML();
  if(s.items)h+=itemsHTML();
  if(s.sign&&mode==='part')h+=Acc.declared();
- if(s.sign)h+=s.sign.map(P=>`<div class="f"><span class="lab">${P==='D'?'Votre signature':`<span class="tag ${P}">${P}</span>Signature partie ${P}${mode==='part'?' : ma signature':mode==='constat'&&SIGLAB[d._route]?' : '+SIGLAB[d._route][P]:''}`}</span><canvas class="sig" id="sig${P}" data-p="${P}"></canvas><div class="sigbar"><span>Signez avec le doigt</span><button type="button" class="link" data-clear="${P}">Effacer</button></div></div>`).join('');
+ if(s.sign)h+=s.sign.map(P=>`<div class="f"><span class="lab">${P==='D'?'Votre signature':`<span class="tag ${P}">${P}</span>Signature partie ${P}${mode==='part'?' : ma signature':mode==='constat'&&SIGLAB[d._route]?' : '+sigLab(d,P):''}`}</span><canvas class="sig" id="sig${P}" data-p="${P}"></canvas><div class="sigbar"><span>Signez avec le doigt</span><button type="button" class="link" data-clear="${P}">Effacer</button></div></div>`).join('');
  if(s.photos)h+=photosHTML();
  if(s.recap)h+=recapHTML();
  if(s.partsend)h+=`<div class="recap">${recapGroups()}</div><p class="kicker" style="margin-top:14px">En envoyant, vos réponses et votre signature sont ajoutées au constat. Vous pourrez ensuite enregistrer le PDF.</p><div id="out"></div>`;
