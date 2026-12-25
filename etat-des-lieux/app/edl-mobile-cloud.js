@@ -9,7 +9,7 @@
    Revu le 16/12/2026 (décisions de Hugo) : contact vitfix.applis@gmail.com ; le lien du bail est posé par le serveur
    (plus d'écriture du client sur edl_leases) ; un refus définitif du serveur (taille, limite de versions, droits)
    arrête les nouveaux essais avec un message clair ; « remboursé sous 3 jours » seulement si le serveur le confirme.
-   Version 1.7 (22/12/2026, règles validées par Hugo) : premier logement gratuit avec un compte (gardé sur le téléphone seulement), 4,99 € par logement ensuite.
+   Version 1.7 (22/12/2026, règles validées par Hugo) : premier logement gratuit avec un compte (gardé sur le téléphone seulement), 6,99 € par logement ensuite.
    Le moteur appelle canOpen avant l'étape 3 et gate quand le logement n'est pas ouvert. Un logement ouvert ne se referme jamais sur ce téléphone
    (hors connexion, déconnexion, remboursement). La sauvegarde en ligne fait partie de l'achat : plus de case d'accord à cocher. */
 // Site vitfix.fr (window.EDL_WEB, posé par build-edl-web.cjs) : même compte, même logement gratuit ; l'achat se fait seulement dans l'appli Android.
@@ -137,7 +137,7 @@ async function playState(s){const o={waiting:false,paid:false};if(!np||typeof np
  for(const t of (r&&r.purchases)||[]){if(t.productIdentifier!==pid||!t.purchaseToken||refused.has(t.purchaseToken)||(t.appAccountToken&&t.appAccountToken!==s.user.id))continue;if(t.purchaseState&&String(t.purchaseState)!=='1')o.waiting=true;else o.paid=true}}catch(_){}return o}
 const WAIT_HTML='<p style="border:1px solid #d6bd39;background:#fff8cc;border-radius:10px;padding:10px"><b>Paiement en attente chez Google Play : ne rachetez pas.</b> Le logement s’ouvrira tout seul dès que Google aura confirmé le paiement.</p><p><button type="button" data-refresh>Vérifier maintenant</button></p>';
 const PAID_HTML='<p>Achat Google Play payé, validation en attente. Elle sera reprise automatiquement ; vous n’avez pas à racheter.</p><button type="button" data-retry>Réessayer la validation maintenant</button>';
-const WEB_BUY='<p>Vous avez utilisé votre logement gratuit. Un nouveau logement coûte <b>4,99 €</b>, entrée et sortie comprises, avec la sauvegarde en ligne.</p><p>L’achat se fait dans l’appli Android, avec le même compte. Commencez-y le logement : vous pourrez ensuite le retrouver ici, dans « Compte / Mes logements ».</p>'+(/Android/i.test(navigator.userAgent)?'':'<p>Ouvrez ce lien sur votre téléphone Android. L’achat n’est pas encore possible sur iPhone ou sur ordinateur.</p>')+'<p><button type="button" data-play>Ouvrir l’appli sur Google Play</button></p>';
+const WEB_BUY='<p>Vous avez utilisé votre logement gratuit. Un nouveau logement coûte <b>6,99 €</b>, entrée et sortie comprises, avec la sauvegarde en ligne.</p><p>L’achat se fait dans l’appli Android, avec le même compte. Commencez-y le logement : vous pourrez ensuite le retrouver ici, dans « Compte / Mes logements ».</p>'+(/Android/i.test(navigator.userAgent)?'':'<p>Ouvrez ce lien sur votre téléphone Android. L’achat n’est pas encore possible sur iPhone ou sur ordinateur.</p>')+'<p><button type="button" data-play>Ouvrir l’appli sur Google Play</button></p>';
 const NET_HTML='<p>Il faut une connexion internet pour commencer un nouveau logement. Vos réponses sont gardées. Un état des lieux déjà commencé fonctionne sans réseau.</p><p><button type="button" data-refresh>Réessayer</button></p>';
 
 /* Écran affiché avant l'étape 3 quand le logement n'est pas ouvert */
