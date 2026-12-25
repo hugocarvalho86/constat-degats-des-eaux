@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b5fa5">
+<meta name="theme-color" content="#0d0d0d">
 <title>Constat dégât des eaux en ligne : remplir et signer | Vitfix</title>
 <link href="fonts/fonts.css" rel="stylesheet">
 <style>
@@ -12,17 +12,17 @@
    PICTURE: le questionnaire lui-même, une question à la fois, barre de progression en goutte
    COLOUR and TYPE: bleu #0b5fa5 (comme les captures Google Play), fond clair forcé, texte #122033 ; rose A / bleu B ; Archivo + Inter
    LAYOUT: une colonne de 640px, barre d'actions collée en bas pour le pouce */
-:root{color-scheme:light;--bg:light-dark(#f3f6f9,#0d0d0d);--card:light-dark(#fff,#1a1a1a);--ink:light-dark(#122033,#f2f2ee);--mute:light-dark(#526173,#a8a8a2);--line:light-dark(#d9e2ec,#33332e);--blue:#0b5fa5;--on:#fff;--blue2:light-dark(#e8f1fa,#13324b);--ybord:light-dark(#b8d2ea,#1f4a6e);--a:light-dark(#fdecea,#3a1f24);--aink:#c0392b;--b:light-dark(#e3f2fd,#13324b);--bink:#1565c0}
+:root{color-scheme:light;--bg:light-dark(#f7f7f5,#141414);--card:light-dark(#fff,#1f1f1e);--ink:light-dark(#0d0d0d,#f2f2ee);--mute:light-dark(#595957,#b3b3ad);--line:light-dark(#e8e8e4,#3a3a35);--field:light-dark(#767676,#8a8a84);--brand:#ffd600;--blue:#1D6FE0;--on:#fff;--blue2:light-dark(#e8f1fc,#13324b);--ybord:light-dark(#b0cdf4,#1f4a6e);--a:light-dark(#fdecea,#3a1f24);--aink:#c0392b;--b:light-dark(#e3f2fd,#13324b);--bink:#1565c0}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-header{background:#0b5fa5;color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 22px max(5vw,16px,env(safe-area-inset-left));position:relative;overflow:hidden}
+header{background:#0d0d0d;color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 22px max(5vw,16px,env(safe-area-inset-left));position:relative;overflow:hidden}
 header h1{font:800 clamp(22px,5vw,30px)/1.05 Archivo,sans-serif;margin:0 0 4px;text-wrap:balance}
 header p{margin:0;opacity:.85;font-size:14px}
 header{padding-right:max(76px,5vw);border-bottom:0}
 header svg{position:absolute;right:18px;top:calc(18px + env(safe-area-inset-top));width:42px}
 .prog{height:6px;background:rgba(255,255,255,.2);border-radius:6px;margin-top:14px;overflow:hidden}
-.prog i{display:block;height:100%;background:#fff;border-radius:6px;transition:width .3s}
+.prog i{display:block;height:100%;background:#1D6FE0;border-radius:6px;transition:width .3s}
 main{max-width:640px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 18px}
 .step.A{border-top:6px solid var(--aink)}.step.B{border-top:6px solid var(--bink)}
@@ -33,7 +33,7 @@ h2{font:700 22px/1.15 Archivo,sans-serif;margin:0 0 16px}
 .f{margin:0 0 16px}
 .f>label,.f>.lab{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
 .f small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
-input[type=text],input[type=email],input[type=tel],input[type=date],textarea{width:100%;font:16px Inter,sans-serif;padding:12px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
+input[type=text],input[type=email],input[type=tel],input[type=date],textarea{width:100%;font:16px Inter,sans-serif;padding:12px 13px;border:1.5px solid var(--field);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
 textarea{min-height:84px;resize:vertical}
 input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--blue);outline-offset:1px;border-color:var(--ink)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
@@ -90,7 +90,7 @@ nav .in{max-width:640px;width:100%;display:flex;gap:10px}
 .note{padding:12px 14px;border-radius:12px;background:var(--blue2);border:1px solid var(--ybord);font-size:14px;margin:0 0 16px}
 .note.shared{background:#e1f3e3;border-color:#b9dfbf;color:#123d18}
 .note p{margin:0 0 8px}.note p:last-child{margin:0}
-select{width:100%;font:16px Inter,sans-serif;padding:11px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
+select{width:100%;font:16px Inter,sans-serif;padding:11px 10px;border:1.5px solid var(--field);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
 .items{display:grid;gap:12px;margin-bottom:12px}
 .item{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;background:var(--bg)}
 .item input,.item select{background:var(--card)}
@@ -209,7 +209,7 @@ setTimeout(function(){if(tcf||ls(KG))return;var c=get();if(c===true)load();else 
 </head>
 <body>
 <header>
-  <svg viewBox="0 0 100 120" aria-hidden="true"><path d="M50 4C50 4 12 52 12 78a38 38 0 0076 0C88 52 50 4 50 4z" fill="#fff" fill-opacity=".9"/></svg>
+  <svg viewBox="0 0 100 120" aria-hidden="true"><path d="M50 4C50 4 12 52 12 78a38 38 0 0076 0C88 52 50 4 50 4z" fill="#1D6FE0"/></svg>
   <h1 id="ttl">Constat dégâts des eaux</h1>
   <p id="sub">Formulaire IRSI — 3 exemplaires (A, B, syndic) remplis automatiquement</p>
   <div class="prog"><i id="bar"></i></div>

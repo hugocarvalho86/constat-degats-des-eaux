@@ -10,7 +10,7 @@
    IDEA: la feuille Cerfa, ses lignes et sa mention manuscrite, mais guidée question par question
    COLOUR and TYPE: charte Vitfix jaune et noir commune à toutes les applis (jaune #FFD600, noir #0D0D0D, fond #F7F7F5), police système ; pas de bleu-blanc-rouge
    LAYOUT: une colonne de 640px, barre d'actions collée en bas pour le pouce */
-:root{color-scheme:light dark;--f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--bg:light-dark(#f7f7f5,#0d0d0d);--card:light-dark(#fff,#1a1a1a);--ink:light-dark(#0d0d0d,#f2f2ef);--mute:light-dark(#595957,#a9a9a3);--line:light-dark(#e8e8e4,#2e2e2b);--main:#0d0d0d;--acc:#ffd600;--acc-hover:#ffe030;--on-acc:#0d0d0d;--main2:light-dark(#fff6cc,#2a2508);--warn:light-dark(#fff4dc,#3a2f14);--link:light-dark(#0d0d0d,#ffd600);--focus:light-dark(#0d0d0d,#ffd600);--uline:light-dark(#0d0d0d,#ffd600)}
+:root{color-scheme:light dark;--f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--bg:light-dark(#f7f7f5,#141414);--card:light-dark(#fff,#1f1f1e);--ink:light-dark(#0d0d0d,#f2f2ee);--mute:light-dark(#595957,#b3b3ad);--line:light-dark(#e8e8e4,#3a3a35);--field:light-dark(#767676,#8a8a84);--brand:#ffd600;--main:#0d0d0d;--acc:light-dark(#0F7D4B,#5CCB95);--acc-hover:light-dark(#0d6c40,#73d2a4);--on-acc:light-dark(#fff,#0d0d0d);--main2:light-dark(#e7f2ed,#293b31);--warn:light-dark(#fff4dc,#3a2f14);--link:light-dark(#0F7D4B,#5CCB95);--focus:light-dark(#0F7D4B,#5CCB95);--uline:light-dark(#0F7D4B,#5CCB95)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow-x:clip}
 header{background:var(--main);color:#fff;padding:calc(16px + env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 20px max(5vw,16px,env(safe-area-inset-left));position:relative;overflow:hidden}
@@ -27,7 +27,7 @@ h2{font:700 22px/1.15 var(--f);margin:0 0 16px}
 .f{margin:0 0 16px}
 .f>label,.f>.lab{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
 .f small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
-input[type=text],input[type=email],input[type=tel],input[type=date],textarea{width:100%;font:16px var(--f);padding:12px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
+input[type=text],input[type=email],input[type=tel],input[type=date],textarea{width:100%;font:16px var(--f);padding:12px 13px;border:1.5px solid var(--field);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
 textarea{min-height:84px;resize:vertical}
 textarea.big{min-height:260px}
 input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--focus);outline-offset:1px;border-color:var(--ink)}
@@ -76,7 +76,7 @@ html{scroll-padding-bottom:96px}
 .doc{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;color:var(--ink);font:inherit;cursor:pointer}
 .doc b{display:block;font:700 17px/1.2 var(--f)}
 .doc span{display:block;font-size:13px;color:var(--mute);margin-top:3px}
-.doc i{font-style:normal;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--main2);color:var(--link);white-space:nowrap}
+.doc i{font-style:normal;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--main2);color:var(--ink);white-space:nowrap}
 .doc[disabled]{cursor:default;opacity:.62}
 .doc .ico{width:42px;height:42px;border-radius:12px;background:var(--main2);display:grid;place-items:center}
 .indep{font-size:12.5px;color:var(--mute);margin:18px 2px 0;line-height:1.45}
@@ -88,7 +88,7 @@ html{scroll-padding-bottom:96px}
 .phbtn{display:flex;align-items:center;justify-content:center;text-align:center}
 .count{font-size:13px;color:var(--mute);margin-top:4px}
 /* Listes répétées (colocataires, compteurs, clés, pièces, inventaire) et état des lieux */
-select{width:100%;font:16px var(--f);padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
+select{width:100%;font:16px var(--f);padding:11px 12px;border:1.5px solid var(--field);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
 select:focus{outline:3px solid var(--focus);outline-offset:1px;border-color:var(--ink)}
 .items{display:grid;gap:12px;margin-bottom:12px}
 .item{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;background:var(--bg)}
@@ -123,8 +123,8 @@ details.note ul{margin-top:6px}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
 main a{color:var(--link);text-decoration-color:var(--uline);text-decoration-thickness:2px;text-underline-offset:2px}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;margin:0 0 12px;position:relative}
-.brand .dot{width:26px;height:26px;border-radius:8px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;font-weight:800;font-size:15px}
-.brand .vit{color:var(--acc)}
+.brand .dot{width:26px;height:26px;border-radius:8px;background:var(--brand);color:#0d0d0d;display:grid;place-items:center;font-weight:800;font-size:15px}
+.brand .vit{color:var(--brand)}
 header{border-bottom:3px solid var(--acc)}
 /* correctifs-contraste */
 .etats button.on.usage,.etats button.on.mauvais,.etats button.on.na{color:#fff}

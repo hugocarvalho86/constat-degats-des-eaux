@@ -9,14 +9,14 @@
 /* Design Vitfix jaune et noir (charte commune à toutes les applis Vitfix, reprise de vitfix.fr : jaune #FFD600, noir #0D0D0D, fond #F7F7F5) :
    bandeau noir, logo « Vit » jaune + « fix », boutons et choix en jaune avec texte noir, cartes blanches à bord fin, police système.
    Pas de bleu-blanc-rouge : appli indépendante de l'État. Une colonne de 640px, actions en bas pour le pouce. */
-:root{color-scheme:light dark;--f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--bg:light-dark(#f7f7f5,#0d0d0d);--card:light-dark(#fff,#1a1a1a);--ink:light-dark(#0d0d0d,#f2f2ef);--mute:light-dark(#595957,#a9a9a3);--line:light-dark(#e8e8e4,#2e2e2b);--main:#0d0d0d;--acc:#ffd600;--acc-hover:#ffe030;--on-acc:#0d0d0d;--main2:light-dark(#fff6cc,#2a2508);--warn:light-dark(#fff4dc,#3a2f14);--link:light-dark(#0d0d0d,#ffd600);--focus:light-dark(#0d0d0d,#ffd600);--uline:light-dark(#0d0d0d,#ffd600)}
+:root{color-scheme:light dark;--f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--bg:light-dark(#f7f7f5,#141414);--card:light-dark(#fff,#1f1f1e);--ink:light-dark(#0d0d0d,#f2f2ee);--mute:light-dark(#595957,#b3b3ad);--line:light-dark(#e8e8e4,#3a3a35);--field:light-dark(#767676,#8a8a84);--brand:#ffd600;--main:#0d0d0d;--acc:light-dark(#6D4ACF,#B8A2FF);--acc-hover:light-dark(#5e40b2,#c2afff);--on-acc:light-dark(#fff,#0d0d0d);--main2:light-dark(#f0edfa,#373442);--warn:light-dark(#fff4dc,#3a2f14);--link:light-dark(#6D4ACF,#B8A2FF);--focus:light-dark(#6D4ACF,#B8A2FF);--uline:light-dark(#6D4ACF,#B8A2FF)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow-x:clip}
 header{background:var(--main);color:#fff;padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 20px max(16px,env(safe-area-inset-left))}
 header .in,.sbar .in{max-width:640px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;margin:0 0 12px}
-.brand .dot{width:26px;height:26px;border-radius:8px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;font-weight:800;font-size:15px}
-.brand .vit{color:var(--acc)}
+.brand .dot{width:26px;height:26px;border-radius:8px;background:var(--brand);color:#0d0d0d;display:grid;place-items:center;font-weight:800;font-size:15px}
+.brand .vit{color:var(--brand)}
 .brand small{font-weight:500;opacity:.85;font-size:14px}
 header h1{font:800 clamp(24px,6vw,34px)/1.1 var(--f);margin:0 0 6px;text-wrap:balance}
 header p{margin:0;opacity:.92;font-size:15px}
@@ -45,7 +45,7 @@ body:not(.is-home) header{border-bottom:3px solid var(--acc)}
 @media (hover:hover){.card:hover{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}}
 .card h3{margin:0 0 4px;font:700 17px/1.3 var(--f);color:var(--ink)}
 .card span{display:block;color:var(--mute);font-size:14.5px;line-height:1.45}
-.card i{display:inline-block;margin-top:6px;font-style:normal;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--main2);color:var(--link)}
+.card i{display:inline-block;margin-top:6px;font-style:normal;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--main2);color:var(--ink)}
 .card[disabled]{cursor:default;opacity:.62}
 .noresult{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 17px;font-size:15px}
 .noresult p{margin:0 0 6px}.noresult p:last-child{margin:0}
@@ -60,7 +60,7 @@ h2{font:700 22px/1.15 var(--f);margin:0 0 16px}
 .f{margin:0 0 16px}
 .f>label,.f>.lab{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
 .f small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
-input[type=text],input[type=email],input[type=tel],input[type=date],input[type=time],textarea{width:100%;font:16px var(--f);padding:12px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
+input[type=text],input[type=email],input[type=tel],input[type=date],input[type=time],textarea{width:100%;font:16px var(--f);padding:12px 13px;border:1.5px solid var(--field);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
 textarea{min-height:84px;resize:vertical}
 textarea.big{min-height:260px}
 input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--focus);outline-offset:1px;border-color:var(--ink)}
@@ -109,7 +109,7 @@ html{scroll-padding-bottom:96px}
 .doc{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;color:var(--ink);font:inherit;cursor:pointer}
 .doc b{display:block;font:700 17px/1.2 var(--f)}
 .doc span{display:block;font-size:13px;color:var(--mute);margin-top:3px}
-.doc i{font-style:normal;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--main2);color:var(--link);white-space:nowrap}
+.doc i{font-style:normal;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--main2);color:var(--ink);white-space:nowrap}
 .doc[disabled]{cursor:default;opacity:.62}
 .doc .ico{width:42px;height:42px;border-radius:12px;background:var(--main2);display:grid;place-items:center}
 .indep{font-size:12.5px;color:var(--mute);margin:18px 2px 0;line-height:1.45}
@@ -121,7 +121,7 @@ html{scroll-padding-bottom:96px}
 .phbtn{display:flex;align-items:center;justify-content:center;text-align:center}
 .count{font-size:13px;color:var(--mute);margin-top:4px}
 /* Listes répétées (colocataires, compteurs, clés, pièces, inventaire) et état des lieux */
-select{width:100%;font:16px var(--f);padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
+select{width:100%;font:16px var(--f);padding:11px 12px;border:1.5px solid var(--field);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
 select:focus{outline:3px solid var(--focus);outline-offset:1px;border-color:var(--ink)}
 .items{display:grid;gap:12px;margin-bottom:12px}
 .item{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;background:var(--bg)}
