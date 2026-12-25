@@ -65,26 +65,69 @@ function clearMaps(only){for(let i=localStorage.length-1;i>=0;i--){const k=local
 /* Logements ouverts sur ce téléphone (edl_homes_v1) :
    legacy : commencés avant la version 1.7 (gratuits) ; opened : ouverts par un compte (gratuit ou acheté) ; done : états des lieux dont un PDF a été produit ;
    spare : ouverts puis laissés de côté (l'utilisateur a finalement repris une entrée), pour le prochain logement ; free : logement gratuit pris par chaque compte ;
-   unsent : PDF du logement gratuit produits, pas encore signalés au serveur. */
+   unsent : PDF du logement gratuit produits, pas encore signalés au serveur ;
+   lock : adresse et locataires de chaque logement, d'après ses PDF (blocage du 24/12/2026, plus bas). */
 const jarr=k=>{const a=jget(k,[]);return Array.isArray(a)?a:[]},archIds=()=>new Set(jarr('edl_entrees_v1').map(x=>x&&x.edlId));
-const H=(()=>{const v=jget(HOMES,null),o={v:1,legacy:[],opened:[],done:[],spare:[],free:{},unsent:[]};if(v&&v.v===1)return{...o,...v};
+const H=(()=>{const v=jget(HOMES,null),o={v:1,legacy:[],opened:[],done:[],spare:[],free:{},unsent:[],lock:null};if(v&&v.v===1)return{...o,...v};
  // premier lancement de la 1.7 : l'état des lieux en cours et les entrées déjà faites restent gratuits. _step est l'étape affichée, pas la plus avancée.
  const L=archIds();for(const k of ['attest_edl_v1',BEFORE]){const d=jget(k,null);if(d&&(Number(d._step)>=1||String(d.logadr||'').trim()||Array.isArray(d.rooms))){L.add(d.edlId);L.add(d.refId)}}
  o.legacy=[...L].filter(Boolean);jset(HOMES,o);return o})();
 const saveHomes=()=>jset(HOMES,H);
 function openHome(id){if(id&&!H.opened.includes(id)){H.opened.push(id);saveHomes()}}
 function markDone(id){if(id&&!H.done.includes(id)){H.done.push(id);saveHomes()}}
-function canOpen(d){const id=srcOf(d);if(!id)return false;if(H.legacy.includes(id)||H.opened.includes(id))return true;if(map(id)){openHome(id);return true}return false}
+function isOpen(id){if(!id)return false;if(H.legacy.includes(id)||H.opened.includes(id))return true;if(map(id)){openHome(id);return true}return false}
+function canOpen(d){const id=srcOf(d);if(!isOpen(id))return false;if(sameHome(id,d))return true;
+ if(Number(d._step)>=2)msg('L’adresse ou le locataire a changé : touchez « Suivant » pour choisir la suite.');return false}
+
+/* Un logement ouvert (gratuit ou payé) vaut pour une adresse et un locataire, entrée et sortie comprises : après le premier PDF, il ne sert plus à un autre (décision de Hugo du 24/12/2026).
+   Même adresse : un locataire connu suffit (faute, nom de mariage, colocataire ajouté ou parti). Adresse corrigée (même rue) : tous les locataires doivent être connus.
+   H.lock[id] : adresse et locataires du dernier PDF, noms = tous les locataires des PDF, doc = date, type et bailleur du dernier PDF ; libre = réutilisé avant ce blocage, jusqu'au PDF suivant. */
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/œ/g,'oe').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// Nombre de fautes entre deux textes ; deux lettres inversées comptent pour une
+function dist(a,b){const D=[[...Array(b.length+1).keys()]];for(let i=1;i<=a.length;i++){D[i]=[i];for(let j=1;j<=b.length;j++){D[i][j]=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])D[i][j]=Math.min(D[i][j],D[i-2][j-2]+1)}}return D[a.length][b.length]}
+const near=(a,b)=>a===b||dist(a,b)<=(Math.max(a.length,b.length)>=12?2:1),nearWord=(a,b)=>a===b||Math.min(a.length,b.length)>=5&&dist(a,b)<=1;
+const VAGUE=/^(m|mr|mme|mlle|madame|monsieur|mademoiselle|locataire|colocataire|sarl|sas|sasu|eurl|snc|selarl|sci|societe|entreprise|association|famille|epoux|epouse|nee|veuve)$/,RUE=/^(rue|avenue|boulevard|place|chemin|impasse|allee|route|cours|square|quai|residence|batiment|etage|appartement|porte|escalier|lotissement|lieu|dit|des|les|aux|sur|bis|ter|quater|saint|sainte|general|marechal|docteur|president|colonel|capitaine|professeur)$/;
+const ABR={r:'rue',av:'avenue',ave:'avenue',bd:'boulevard',bld:'boulevard',pl:'place',ch:'chemin',imp:'impasse',all:'allee',rte:'route',sq:'square',st:'saint',ste:'sainte',bat:'batiment',apt:'appartement',appt:'appartement',esc:'escalier'};
+const adr=s=>norm(s).split(' ').map(w=>ABR[w]||w).join(' '),town=s=>adr(s).replace(/ (cedex|\d).*$/,'');              // ville sans arrondissement ni CEDEX
+const words=s=>norm(s).split(' ').filter(w=>w&&!VAGUE.test(w)),nameOf=l=>words((l&&l.prenom||'')+' '+(l&&l.nom||'')).join(' '),namesOf=x=>(x.locs||[]).map(nameOf).filter(Boolean),nums=s=>norm(s).replace(/\D+/g,' ').trim();
+const sorted=s=>s.split(' ').sort().join(' '),samePers=(a,b)=>near(a,b)||near(sorted(a),sorted(b)),
+ // l'un des noms est contenu dans l'autre, initiales comprises (« Ba » et « Fatou Ba », « A. Ly » et « Anne Ly »)
+ inside=(a,b)=>{const A=a.split(' '),B=b.split(' ');return A.some(w=>w.length>1&&B.includes(w))&&A.every(w=>B.some(v=>nearWord(v,w)||(v.length===1||w.length===1)&&v[0]===w[0]))},
+ kin=(a,b)=>samePers(a,b)||inside(a,b)||inside(b,a)||a.split(' ').some(w=>w.length>=3&&!/^(dos|des|del|van|von|ben|bin)$/.test(w)&&b.split(' ').some(v=>nearWord(w,v)));
+const sameCp=(a,b)=>!!norm(a.logcp)&&norm(a.logcp)===norm(b.logcp),sameTown=(a,b)=>{const x=town(a.logville),y=town(b.logville);return x&&y?near(x,y):!norm(a.logcp)||!norm(b.logcp)||sameCp(a,b)};
+// même adresse : mêmes numéros et même texte à une faute près, ou précision ajoutée (étage, appartement)
+const sameAdr=(l,d)=>{const a=adr(l.logadr),b=adr(d.logadr);return !a||sameTown(l,d)&&(nums(a)===nums(b)&&near(a,b)||(b+' ').startsWith(a+' '))};
+const street=s=>adr(s).split(' ').filter(w=>/^\p{L}{3,}$/u.test(w)&&!RUE.test(w)),sameStreet=(l,d)=>{const a=street(l.logadr),b=street(d.logadr);return (sameTown(l,d)||sameCp(l,d))&&(a.length&&b.length?a.some(w=>b.some(v=>nearWord(w,v))):near(adr(l.logadr),adr(d.logadr)))};
+const lockFrom=(x,locs)=>({logadr:x.logadr||'',logcp:x.logcp||'',logville:x.logville||'',locs:(locs||[]).filter(nameOf).map(l=>({id:l.id,civ:l.civ||'',prenom:l.prenom||'',nom:l.nom||''}))});
+// Ce que le nouveau logement change aussi à l'écran (date, type, bailleur…), gardé tel que dans le dernier PDF pour l'ancien ; sans les mails
+const CHAMPS=['phase','edlDate','edlHeure','pays','logtype','surface','annexes','meuble','bail','b_civ','b_prenom','b_nom','b_societe','b_adr','b_cp','b_ville','mand','m_nom','m_adr','m_pour'];
+const docFrom=x=>({edlId:x.edlId,champs:Object.fromEntries(CHAMPS.map(k=>[k,x[k]===undefined?null:x[k]]))});
+function docBack(d){const l=lockOf(srcOf(d)),o=l&&l.doc;if(!o||o.edlId!==d.edlId)return;const qui=()=>JSON.stringify([d.b_prenom,d.b_nom,d.b_societe]),man=()=>JSON.stringify([d.mand,d.m_nom]),q=qui(),m=man();
+ for(const[k,v]of Object.entries(o.champs))if(v===null)delete d[k];else d[k]=JSON.parse(JSON.stringify(v));
+ if(qui()!==q)delete d.b_mail;if(man()!==m)delete d.m_mail}                 // jamais le mail d'un autre
+const archOf=id=>jarr('edl_entrees_v1').find(x=>x&&x.edlId===id);
+// Entrée produite avant ce blocage, ou restaurée : l'archive des entrées en tient lieu
+function lockOf(id){if(!H.lock[id]){const a=archOf(id);if(a){const x={...a,...a.parties,phase:'entree',pays:a.pays||'fr',edlDate:a.date,edlHeure:a.heure},o=docFrom(x);for(const k of CHAMPS)if(x[k]===undefined)delete o.champs[k];H.lock[id]={...lockFrom(a,x.locs),doc:o};saveHomes()}}return H.lock[id]||null}
+function setLock(d){const id=srcOf(d),n=lockFrom(d,d.locs),k=lockOf(id),l=k&&!k.libre?k:null,noms=[...new Set([...(l?l.noms||namesOf(l):[]),...namesOf(n)])];
+ if(l){if(!norm(n.logadr))Object.assign(n,{logadr:l.logadr,logcp:l.logcp,logville:l.logville});n.logcp=n.logcp||l.logcp;n.logville=n.logville||l.logville;if(!n.locs.length)n.locs=l.locs}H.lock[id]={...n,noms,doc:docFrom(d)}}
+function sameHome(id,d){const l=lockOf(id);if(!l||l.libre||!Array.isArray(d.locs))return true;const L=l.noms||namesOf(l),N=namesOf(d);
+ if(!L.length||!N.length)return sameAdr(l,d);return sameAdr(l,d)?N.some(n=>L.some(x=>kin(x,n))):sameStreet(l,d)&&N.every(n=>L.some(x=>samePers(x,n)))}
+function putBack(d){const id=srcOf(d),l=lockOf(id),a=archOf(id),old=a&&a.parties&&a.parties.locs||[];if(norm(l.logadr))Object.assign(d,{logadr:l.logadr,logcp:l.logcp,logville:l.logville});
+ // mail et téléphone : ceux affichés, sinon ceux de l'entrée archivée, et seulement s'il s'agit de la même personne
+ if(l.locs.length)d.locs=l.locs.map(x=>{const de=L=>(L||[]).find(o=>o.id===x.id&&samePers(nameOf(o),nameOf(x)))||{},v=de(d.locs),y=de(old);return{...x,email:v.email||y.email||'',tel:v.tel||y.tel||''}})}
+// Premier lancement avec ce blocage : un logement déjà en train de resservir se termine sans être bloqué
+if(!H.lock){H.lock={};for(const k of ['attest_edl_v1',BEFORE]){const d=jget(k,null),id=d&&srcOf(d);if(!id||!isOpen(id))continue;if(!sameHome(id,d))H.lock[id]={libre:1};else if(H.done.includes(d.edlId)&&(!H.lock[id]||d.phase==='sortie'&&!H.lock[id].libre)){const o=k===BEFORE&&H.lock[id]&&H.lock[id].doc;setLock(d);if(o)H.lock[id].doc=o}}saveHomes()}
 const curState=()=>{try{return window.__attest.edl.state().d}catch(_){return null}};
-const untouched=id=>!H.done.includes(id)&&!archIds().has(id);
+const untouched=id=>!H.done.includes(id)&&!archIds().has(id)&&!H.lock[id];
 // « Oui, effacer » : tant que le PDF n'a pas été produit, on recommence le même logement ; à défaut, un logement ouvert laissé de côté
 function keepId(d){const id=d&&d.edlId;if(id&&untouched(id)&&(H.opened.includes(id)||(H.legacy.includes(id)&&(d.phase!=='sortie'||!d.refId))))return{edlId:id,phDel:[]};
- while(H.spare.length){const s=H.spare.shift();saveHomes();if(untouched(s.edlId))return s}return null}
+ while(H.spare.length){const s=H.spare.shift();saveHomes();if(!untouched(s.edlId))continue;
+  const b=jget(BEFORE,null);if(b&&b.edlId===s.edlId)jset(BEFORE,{...b,edlId:newRev()});return s}return null}      // l'état mis de côté ne partage pas l'identifiant du nouveau logement
 // L'utilisateur reprend une entrée alors que son état des lieux avait déjà ouvert (ou est en train de payer) un logement : ce logement reste à lui
 function release(id,phDel){const it=jget(INTENT,null);if(!id||!untouched(id)||!(H.opened.includes(id)||(it&&it.source===id)||pendingList().some(p=>p.source===id)))return false;
  H.spare=H.spare.filter(s=>s.edlId!==id).concat({edlId:id,phDel:phDel||[]});saveHomes();return true}
 // PDF produit : le logement gratuit est utilisé. Le compte est celui qui a pris ce logement, même s'il n'est plus connecté.
-function produced(d){if(!d)return;markDone(d.edlId);const id=srcOf(d);for(const u of Object.keys(H.free))if(H.free[u]===id&&!H.unsent.some(x=>x.uid===u&&x.id===id))H.unsent.push({uid:u,id});saveHomes();ses().then(s=>s&&flushProduced(s)).catch(()=>{})}
+function produced(d){if(!d)return;setLock(d);markDone(d.edlId);const id=srcOf(d);for(const u of Object.keys(H.free))if(H.free[u]===id&&!H.unsent.some(x=>x.uid===u&&x.id===id))H.unsent.push({uid:u,id});saveHomes();ses().then(s=>s&&flushProduced(s)).catch(()=>{})}
 async function flushProduced(s){for(const x of H.unsent.filter(x=>x.uid===s.user.id)){await api('/rest/v1/rpc/edl_free_home_produced',{method:'POST',body:JSON.stringify({p_source_edl_id:x.id})},s.access_token);H.unsent=H.unsent.filter(y=>y!==x);saveHomes()}}
 async function activeEnt(s,lease){const e=await api('/rest/v1/edl_purchase_entitlements?'+qs({select:'id',owner_id:'eq.'+s.user.id,lease_id:'eq.'+lease,status:'eq.active',limit:'1'}),{},s.access_token);return e.length>0}
 
@@ -108,8 +151,8 @@ function markArchived(id,fp){const m=archived();m[id]=fp||'1';jset(ARCH,m)}
 /* Interface */
 function home(){try{const d=window.__attest.edl.state().d;if(!d||!d.edlId)return null;return{edlId:d.edlId,phase:d.phase||'entree',source:srcOf(d),label:[d.logadr,d.logcp,d.logville].map(x=>String(x||'').trim()).filter(Boolean).join(', ')||'Logement'}}catch(_){return null}}
 function enc(p){return p.split('/').map(encodeURIComponent).join('/')}
-function ensure(){if(panel)return;const b=document.createElement('button');b.type='button';b.textContent='Compte / Mes logements';b.style.cssText='display:block;margin:0 auto 10px;background:#fff;color:#111;border:1px solid #fff;border-radius:999px;padding:8px 14px;min-height:42px;font:600 14px system-ui';const h=document.querySelector('header');if(h)h.insertBefore(b,document.getElementById('title'));panel=document.createElement('div');panel.id='edl-cloud-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','edl-cloud-title');panel.style.cssText='position:fixed;inset:0;z-index:2147482500;background:#0009;overflow:auto;padding:16px;box-sizing:border-box';panel.innerHTML='<style>#edl-cloud-panel section{color-scheme:light}#edl-cloud-panel button{font:600 15px system-ui;min-height:44px;padding:10px 16px;margin:4px 6px 4px 0;border-radius:999px;background:#fff;color:#0D0D0D;border:2px solid #0D0D0D;cursor:pointer}#edl-cloud-panel button:focus-visible{outline:3px solid #0D0D0D;outline-offset:2px}#edl-cloud-panel [data-buy],#edl-cloud-panel [data-free],#edl-cloud-panel [data-play],#edl-cloud-panel [data-suite],#edl-cloud-panel form button{display:block;width:100%;min-height:54px;margin:8px 0;background:#FFD600;font:800 17px system-ui}#edl-cloud-panel form.edl-secondaire button{display:inline-block;width:auto;min-height:44px;background:#fff;font:600 15px system-ui}#edl-cloud-panel .edl-option{border:1px solid #ccc;border-radius:12px;padding:4px 14px 10px;margin:18px 0}#edl-cloud-panel .edl-option [data-buy]{min-height:44px;background:#fff;font:600 15px system-ui}#edl-cloud-panel [data-buy]:disabled{background:#eee;color:#666;border-color:#bbb;cursor:not-allowed}#edl-cloud-panel [data-delete]{color:#a31621;border-color:#a31621}</style><section style="max-width:580px;margin:6vh auto;background:white;color:#111;border-radius:16px;padding:20px;font:15px/1.5 system-ui"><button type="button" data-close style="float:right;padding:8px 14px">Fermer</button><h2 id="edl-cloud-title" tabindex="-1" style="outline:none">Mon compte</h2><div id="edl-cloud-body"></div></section>';document.body.appendChild(panel);b.onclick=open;panel.addEventListener('submit',submit);
- panel.addEventListener('click',e=>{const t=e.target,c=s=>t.closest(s);if(t===panel||c('[data-close]'))closePanel();else if(c('[data-free]'))claimFree();else if(c('[data-pick]')){closePanel();const n=document.querySelector('[data-reprise]');if(n)n.scrollIntoView({block:'center'})}else if(c('[data-homes]'))open();else if(c('[data-other]')){const d=curState();if(d)notExit.add(d.edlId);render()}else if(c('[data-mail]')){setEmail('');render()}else if(c('[data-play]'))openTab(PLAY_URL,'_blank','noopener');else if(c('[data-buy]'))buy();else if(c('[data-retry]'))retryClick();else if(c('[data-refresh]'))render();else if(c('[data-out]'))logout();else if(c('[data-delete]'))deleteAccount();else if(c('[data-refused-ok]')){localStorage.removeItem(REFUSED+'_msg');localStorage.removeItem(REFUSED+'_auto');render()}else if(c('[data-pdf]'))download(c('[data-pdf]').dataset.pdf);else if(c('[data-restore]'))restoreDoc(c('[data-restore]').dataset.restore);else if(c('[data-undo]'))undoRestore()})}
+function ensure(){if(panel)return;const b=document.createElement('button');b.type='button';b.textContent='Compte / Mes logements';b.style.cssText='display:block;margin:0 auto 10px;background:#fff;color:#111;border:1px solid #fff;border-radius:999px;padding:8px 14px;min-height:42px;font:600 14px system-ui';const h=document.querySelector('header');if(h)h.insertBefore(b,document.getElementById('title'));panel=document.createElement('div');panel.id='edl-cloud-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','edl-cloud-title');panel.style.cssText='position:fixed;inset:0;z-index:2147482500;background:#0009;overflow:auto;padding:16px;box-sizing:border-box';panel.innerHTML='<style>#edl-cloud-panel section{color-scheme:light}#edl-cloud-panel button{font:600 15px system-ui;min-height:44px;padding:10px 16px;margin:4px 6px 4px 0;border-radius:999px;background:#fff;color:#0D0D0D;border:2px solid #0D0D0D;cursor:pointer}#edl-cloud-panel button:focus-visible{outline:3px solid #0D0D0D;outline-offset:2px}#edl-cloud-panel [data-buy],#edl-cloud-panel [data-free],#edl-cloud-panel [data-play],#edl-cloud-panel [data-suite],#edl-cloud-panel [data-remettre],#edl-cloud-panel form button{display:block;width:100%;min-height:54px;margin:8px 0;background:#FFD600;font:800 17px system-ui}#edl-cloud-panel form.edl-secondaire button{display:inline-block;width:auto;min-height:44px;background:#fff;font:600 15px system-ui}#edl-cloud-panel .edl-option{border:1px solid #ccc;border-radius:12px;padding:4px 14px 10px;margin:18px 0}#edl-cloud-panel .edl-option [data-buy]{min-height:44px;background:#fff;font:600 15px system-ui}#edl-cloud-panel [data-buy]:disabled{background:#eee;color:#666;border-color:#bbb;cursor:not-allowed}#edl-cloud-panel [data-delete]{color:#a31621;border-color:#a31621}</style><section style="max-width:580px;margin:6vh auto;background:white;color:#111;border-radius:16px;padding:20px;font:15px/1.5 system-ui"><button type="button" data-close style="float:right;padding:8px 14px">Fermer</button><h2 id="edl-cloud-title" tabindex="-1" style="outline:none">Mon compte</h2><div id="edl-cloud-body"></div></section>';document.body.appendChild(panel);b.onclick=open;panel.addEventListener('submit',submit);
+ panel.addEventListener('click',e=>{const t=e.target,c=s=>t.closest(s);if(t===panel||c('[data-close]'))closePanel();else if(c('[data-free]'))claimFree();else if(c('[data-pick]')){closePanel();const n=document.querySelector('[data-reprise]');if(n)n.scrollIntoView({block:'center'})}else if(c('[data-remettre]')){putBack(curState());finishGate()}else if(c('[data-nouveau]'))newHome();else if(c('[data-homes]'))open();else if(c('[data-other]')){const d=curState();if(d)notExit.add(d.edlId);render()}else if(c('[data-mail]')){setEmail('');render()}else if(c('[data-play]'))openTab(PLAY_URL,'_blank','noopener');else if(c('[data-buy]'))buy();else if(c('[data-retry]'))retryClick();else if(c('[data-refresh]'))render();else if(c('[data-out]'))logout();else if(c('[data-delete]'))deleteAccount();else if(c('[data-refused-ok]')){localStorage.removeItem(REFUSED+'_msg');localStorage.removeItem(REFUSED+'_auto');render()}else if(c('[data-pdf]'))download(c('[data-pdf]').dataset.pdf);else if(c('[data-restore]'))restoreDoc(c('[data-restore]').dataset.restore);else if(c('[data-undo]'))undoRestore()})}
 // lecteur d'écran et clavier : le focus entre dans l'écran, puis revient où il était
 let before=null;
 function showPanel(){if(panel.hidden)before=document.activeElement;panel.hidden=false;$('#edl-cloud-title').focus()}
@@ -118,12 +161,14 @@ function closePanel(){gateOn=false;panel.hidden=true;if(before&&before.isConnect
 async function open(){ensure();gateOn=false;showPanel();await render();keepFocus()}
 // Messages du service de connexion, renvoyés en anglais par Supabase
 const loginError=x=>x.status===429?'Trop de demandes de code. Patientez quelques minutes, puis réessayez.':x.status===400||x.status===401||x.status===403?(email&&email===EXAM?'Mot de passe incorrect.':'Code incorrect ou expiré. Vérifiez-le, ou demandez-en un nouveau.'):!x.status?'Connexion internet nécessaire. Réessayez quand le réseau est revenu.':x.message;
+// Message d'erreur dans l'écran ouvert : le clavier peut le cacher, on le referme, puis on amène le message à l'écran
+function alerte(s){const n=$('#edl-status');if(!n)return;n.textContent=W(s);n.style.cssText='color:#a31621;font-weight:600';if(document.activeElement)document.activeElement.blur();n.scrollIntoView({block:'center'})}
 async function submit(e){if(!e.target.matches('#edl-login,#edl-code-form'))return;e.preventDefault();if(busy)return;busy=true;try{
  if(e.target.id==='edl-login'){const m=$('#edl-email').value.trim().toLowerCase();
   if(EXAM&&m===EXAM){setEmail(m);await render();return}                       // compte d'examen de Google : mot de passe, car l'examinateur ne reçoit pas nos e-mails
   await api('/auth/v1/otp',{method:'POST',body:JSON.stringify({email:m,create_user:true})});setEmail(m);await render();$('#edl-status').textContent='Code envoyé par e-mail à '+m+'.';$('#edl-code').focus()}
  else{const v=$('#edl-code').value;saveSes(EXAM&&email===EXAM?await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:v})}):await api('/auth/v1/verify',{method:'POST',body:JSON.stringify({email,token:v.trim(),type:'email'})}));setEmail('');await refreshAccount();await recoverPurchases();await render()}}
- catch(x){if($('#edl-status'))$('#edl-status').textContent=loginError(x)}finally{busy=false}}
+ catch(x){alerte(loginError(x))}finally{busy=false}}
 async function logout(){const s=await ses();if(s)try{await api('/auth/v1/logout?scope=local',{method:'POST'},s.access_token)}catch(_){}clearSession();render()}
 
 const privacyLink='<a href="'+PRIVACY_URL+'" target="_blank" rel="noopener">Politique de confidentialité</a>';
@@ -143,9 +188,11 @@ const NET_HTML='<p>Il faut une connexion internet pour commencer un nouveau loge
 /* Écran affiché avant l'étape 3 quand le logement n'est pas ouvert */
 const notExit=new Set();                                                      // sorties déclarées « un autre logement » (cette session)
 function gate(){ensure();gateOn=true;showPanel();return render()}
-function finishGate(){closePanel();try{window.__attest.edl.resume()}catch(_){}queueCurrentDraft()}
+function finishGate(){closePanel();const m=$('#edl-cloud-notice');if(m&&/^L’adresse ou le locataire a changé/.test(m.textContent))m.remove();try{window.__attest.edl.resume()}catch(_){}queueCurrentDraft()}
 async function renderGate(){const n=++gateSeq,b=$('#edl-cloud-body'),d=curState(),put=(titre,html)=>{if(gateOn&&n===gateSeq){$('#edl-cloud-title').textContent=titre;b.innerHTML=W(html);keepFocus()}};
  if(!d)return;if(canOpen(d))return finishGate();const id=srcOf(d);
+ if(isOpen(id)){const l=lockOf(id),qui=l.locs.map(x=>[x.prenom,x.nom].filter(Boolean).join(' ')).join(', ');
+  return put('Autre logement ?','<p>Un PDF a déjà été fait pour ce logement :</p><p><b>'+esc(labOf(l))+'</b>'+(qui?'<br>Locataire : <b>'+esc(qui)+'</b>':'')+'</p><p>L’adresse ou le locataire a changé. Un logement, gratuit ou acheté, vaut pour une adresse et un locataire, de l’entrée à la sortie. Un nouveau locataire compte comme un nouveau logement.</p><p><button type="button" data-remettre>Remettre l’adresse et le locataire</button><button type="button" data-nouveau>C’est un nouveau logement</button></p><p id="edl-status" role="status"></p><p style="color:#555;font-size:14px">Pour un nouveau logement, l’adresse, le bailleur et le locataire que vous venez de saisir sont gardés. Le reste repart à zéro.</p>')}
  if(d.phase==='sortie'&&!d.refId&&!notExit.has(d.edlId)&&jarr('edl_entrees_v1').some(a=>a&&a.edlId!==d.edlId))
   return put('Quel logement ?','<p>Est-ce la sortie d’un logement déjà enregistré sur ce téléphone ? Dans ce cas, elle est comprise : il n’y a rien à payer.</p><p><button type="button" data-pick>Oui, le choisir</button> <button type="button" data-other>Non, un autre logement</button></p>');
  const stored=ss(),NET='Pas de connexion';
@@ -166,6 +213,25 @@ async function renderGate(){const n=++gateSeq,b=$('#edl-cloud-body'),d=curState(
   const price=await playPrice();
   put('Nouveau logement',suite+'<p>Vous avez utilisé votre logement gratuit. Ce nouveau logement coûte <b>'+esc(price||'le prix affiché par Google Play')+'</b> :</p><ul><li>entrée et sortie comprises ;</li><li>données, photos, signatures et PDF sauvegardés en ligne, à retrouver sur un autre téléphone ;</li><li>plus de publicité dans l’appli tant que la sauvegarde est active.</li></ul><p>Achat ponctuel par Google Play, sans abonnement.</p><p><button type="button" data-buy>Acheter'+(price?' — '+esc(price):'')+'</button></p>'+who)}
  catch(x){put(x.status?'Service indisponible':NET,x.status?'<p>Le service de compte ne répond pas correctement. Vos réponses sont gardées : réessayez dans quelques minutes.</p><p><button type="button" data-refresh>Réessayer</button></p>':NET_HTML)}}
+// Nouveau logement commencé sur l'ancien : nouvel identifiant (ou logement déjà ouvert mis de côté), parties gardées ; l'ancien est rendu à son adresse, puis gardé par restore()
+// Recopie de photos en une fois : toutes ou aucune ; dit aussi l'abandon quand le téléphone est plein
+const PHDB=f=>new Promise((ok,ko)=>{const r=indexedDB.open('attestations',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});r.onerror=()=>ko(r.error);
+ r.onsuccess=()=>{const x=r.result,fin=(g,v)=>{x.close();g(v)};let t;try{t=x.transaction('files','readwrite');t.oncomplete=()=>fin(ok);t.onabort=()=>fin(ko,t.error||Error('photos'));f(t.objectStore('files'))}catch(z){try{t.abort()}catch(_){}fin(ko,z)}}});
+async function newHome(){if(busy)return;const d=curState(),avant=localStorage.getItem('attest_edl_v1'),old=localStorage.getItem(BEFORE),b=jget(BEFORE,null),autre=b&&b.edlId&&b.edlId!==d.edlId;
+ if(!confirm(W('Commencer un nouveau logement ?\n\nL’adresse, le bailleur et le locataire saisis sont gardés. L’état des lieux ouvert maintenant est mis de côté sur ce téléphone : vous pourrez y revenir dans « Compte / Mes logements ».'+(autre?'\n\nIl prendra la place de l’état des lieux '+phaseLab(b.phase)+' « '+labOf(b)+' », qui ne pourra plus être repris.':''))))return;
+ busy=true;try{const e=window.__attest.edl,saisi=JSON.parse(JSON.stringify(d)),st={phase:d.phase,_step:1};
+  for(const k of ['pays','_paysChoisi','logadr','logcp','logville','logtype','surface','annexes','meuble','bail','b_civ','b_prenom','b_nom','b_societe','b_adr','b_cp','b_ville','b_mail','mand','m_nom','m_adr','m_mail','m_pour','locs'])if(saisi[k]!==undefined)st[k]=saisi[k];
+  // une sortie qui avait elle-même ouvert un logement : ce logement sert au nouveau, l'ancien prend un autre identifiant et garde ses photos
+  const sien=d.edlId!==srcOf(d)&&H.opened.includes(d.edlId)&&untouched(d.edlId)?d.edlId:'',ph=sien?e.photos().filter(p=>p.edl===sien):[];
+  // plus de place : tout revient comme avant le toucher, logement ouvert compris
+  const annule=()=>{for(const k of Object.keys(d))delete d[k];Object.assign(d,saisi);try{if(avant!==null)localStorage.setItem('attest_edl_v1',avant);if(old===null)localStorage.removeItem(BEFORE);else localStorage.setItem(BEFORE,old)}catch(_){}
+   alerte('Mémoire pleine : l’état des lieux ouvert ne peut pas être mis de côté. Supprimez des photos ou d’anciens états des lieux, puis réessayez.')};
+  docBack(d);putBack(d);if(sien)d.edlId=newRev();const s=JSON.stringify(d),copies=ph.map(p=>({...p,id:newRev(),edl:d.edlId}));
+  if(copies.length)try{await PHDB(f=>copies.forEach(p=>f.put(p)))}catch(_){return annule()}
+  try{localStorage.setItem(BEFORE,s);localStorage.setItem('attest_edl_v1',s)}catch(_){if(copies.length)await PHDB(f=>copies.forEach(p=>f.delete(p.id))).catch(()=>{});return annule()}
+  // après la copie : la réserve payée n'est prise que si tout est gardé
+  const g=sien?{edlId:sien,phDel:[...(saisi._phDel||[]),...ph.map(p=>p.id)]}:keepId(d);st.edlId=g?g.edlId:newRev();if(g&&g.phDel.length)st._phDel=g.phDel;
+  queueDraft(d,[...e.photos().filter(p=>!ph.includes(p)),...copies]);try{await e.restore(st,[],{dropLocal:!!ph.length})}catch(_){if(ph.length)await PHDB(f=>ph.forEach(p=>f.delete(p.id))).catch(()=>{});if(g){H.spare.unshift(g);saveHomes()}alerte('Le nouveau logement n’a pas pu être ouvert. Rien n’est perdu : fermez l’appli, rouvrez-la, puis réessayez.');return}}finally{busy=false}await gate()}
 // Le logement gratuit n'est pris qu'ici, au toucher de « Commencer »
 async function claimFree(){if(busy)return;busy=true;try{const d=curState(),id=srcOf(d),s=await ses();if(!s)throw Error();
   await flushProduced(s);const r=await api('/rest/v1/rpc/edl_claim_free_home',{method:'POST',body:JSON.stringify({p_source_edl_id:id})},s.access_token);
@@ -173,7 +239,7 @@ async function claimFree(){if(busy)return;busy=true;try{const d=curState(),id=sr
  catch(x){const n=$('#edl-status');if(n)n.textContent=x.status?'Le service de compte ne répond pas correctement. Réessayez dans quelques minutes.':'Il faut une connexion internet pour commencer un nouveau logement. Vos réponses sont gardées.'}finally{busy=false}}
 
 async function render(){ensure();if(gateOn)return renderGate();$('#edl-cloud-title').textContent='Mon compte';const b=$('#edl-cloud-body'),stored=ss();
- if(!stored){b.innerHTML='<p>Votre premier logement est gratuit, entrée et sortie comprises. Le compte sert à le compter, puis à '+(WEB?'retrouver les logements achetés dans l’appli Android':'acheter et à retrouver les logements suivants')+'. Vous recevez un code par e-mail, sans mot de passe à retenir.</p>'+loginHtml();return}
+ if(!stored){b.innerHTML='<p>Votre premier logement est gratuit, entrée et sortie comprises. Le compte sert à le compter, puis à '+(WEB?'retrouver les logements achetés dans l’appli Android':'acheter et à retrouver les logements suivants')+'. Vous recevez un code par e-mail, sans mot de passe à retenir.</p>'+loginHtml()+W(undoHtml());return}
  const s=await ses();
  const foot=undoHtml()+'<p><button type="button" data-refresh>Actualiser</button> <button type="button" data-out>Se déconnecter</button></p><p><button type="button" data-delete style="color:#a31621">Supprimer mon compte</button> <a href="'+DELETE_URL+'" target="_blank" rel="noopener">ou depuis le site vitfix.fr</a></p><p>'+privacyLink+'</p><p id="edl-status" role="status"></p>';
  if(!s){b.innerHTML=W('<p>Connecté avec <b>'+esc(stored.user&&stored.user.email)+'</b>.</p><p>Hors connexion : vos états des lieux restent sur ce téléphone. La sauvegarde reprendra au retour du réseau.</p>'+foot);return}
@@ -292,13 +358,20 @@ async function restoreDoc(id){if(busy)return;busy=true;try{const s=await ses();i
  if(p.phase==='sortie'&&p.state.refId){const er=await api('/rest/v1/edl_documents?'+qs({select:'payload,signed_at',owner_id:'eq.'+s.user.id,source_edl_id:'eq.'+p.state.refId,phase:'eq.entree',order:'signed_at.desc.nullslast,created_at.desc',limit:'1'}),{},s.access_token);if(er.length&&er[0].payload&&er[0].payload.state){entree=er[0].payload.state;files.push(...await fetchPhotos(s,er[0].payload.photos||[]))}}
  if(!window.__attest||!window.__attest.edl||!window.__attest.edl.restore)throw Error('Le moteur de reprise est indisponible.');
  setLocal(p.edlId,{h:hash(p.state),t:st||Date.now(),rev:p.rev||'',synced:true,conflict:false});if(row.signed_at)markArchived(p.edlId,p.fingerprint);
- openHome(srcOf(p.state));if(row.signed_at)markDone(p.state.edlId);          // avant restore(), qui redessine l'écran
+ openHome(srcOf(p.state));if(row.signed_at){if(entree&&!lockOf(entree.edlId))H.lock[entree.edlId]=lockFrom(entree,entree.locs);setLock(p.state);markDone(p.state.edlId)}          // avant restore(), qui redessine l'écran
  await window.__attest.edl.restore(p.state,files,{entree});closePanel();msg('Sauvegarde chargée sur ce téléphone.')}catch(x){msg(x.message||'La restauration a échoué.')}finally{busy=false}}
 // Retour à l'état des lieux remplacé : le moteur le rouvre et garde à son tour celui qui est ouvert (les photos du téléphone restent)
 function undoHtml(){const b=jget(BEFORE,null);return b&&b.edlId?'<p><button type="button" data-undo>Revenir à l’état des lieux remplacé ('+esc(phaseLab(b.phase))+' « '+esc(labOf(b))+' »)</button></p>':''}
 async function undoRestore(){if(busy)return;const b=jget(BEFORE,null);if(!b||!b.edlId){msg('Aucun état des lieux remplacé à rétablir.');return}
  if(!confirm(W('Revenir à l’état des lieux '+phaseLab(b.phase)+' « '+labOf(b)+' », remplacé lors de la dernière restauration ?\n\nL’état des lieux ouvert maintenant est gardé à sa place et pourra être rétabli de la même façon. Aucune photo du téléphone n’est supprimée.')))return;
- busy=true;try{if(!window.__attest||!window.__attest.edl||!window.__attest.edl.restore)throw Error('Le moteur de reprise est indisponible.');await window.__attest.edl.restore(b,[],{});closePanel();msg('État des lieux remplacé rétabli sur ce téléphone.')}catch(x){msg(x.message||'Le retour en arrière a échoué.')}finally{busy=false}}
+ busy=true;try{if(!window.__attest||!window.__attest.edl||!window.__attest.edl.restore)throw Error('Le moteur de reprise est indisponible.');
+ // les deux états sont échangés d'un coup ; au moindre refus d'écriture, chacun reprend sa place
+ const c=localStorage.getItem('attest_edl_v1')||'{}',bs=JSON.stringify(b),defaire=()=>{try{localStorage.setItem('attest_edl_v1',c);localStorage.setItem(BEFORE,bs)}catch(_){}};
+ try{localStorage.setItem(BEFORE,c);localStorage.setItem('attest_edl_v1',bs)}catch(_){defaire();closePanel();msg('Mémoire pleine : l’état des lieux ouvert ne peut pas être gardé, rien n’a été remplacé. Supprimez des photos ou d’anciens états des lieux, puis réessayez.');return}
+ // logement ouvert, encore vide et inconnu en ligne : mis de côté pour le prochain ; celui que l'on reprend n'est plus en réserve
+ const d=curState(),vide=d&&d.edlId!==b.edlId&&!Array.isArray(d.rooms)&&!window.__attest.edl.photos().length&&!local(d.edlId).rev,id=d&&d.edlId,phDel=d&&d._phDel;
+ try{await window.__attest.edl.restore(b,[],{})}catch(x){defaire();throw x}
+ if(vide)release(id,phDel);H.spare=H.spare.filter(x=>x.edlId!==b.edlId);saveHomes();closePanel();msg('État des lieux remplacé rétabli sur ce téléphone.')}catch(x){msg(x.message||'Le retour en arrière a échoué.')}finally{busy=false}}
 
 /* Synchro des brouillons d'un logement acheté (spec §8.2) */
 const enabled=()=>!!uid();                                                  // la sauvegarde fait partie de l'achat ; rien ne part sans logement acheté (map, activeEnt)
@@ -307,7 +380,7 @@ const refusedWarned=new Set();                                              // �
 const archiving=new Set();                                                  // états des lieux dont la version signée est en cours d'envoi : aucun brouillon ne part
 function scheduleDraft(ms){if(draftTimer)clearTimeout(draftTimer);draftTimer=setTimeout(()=>{draftTimer=null;syncDraft()},ms)}
 // Appelé par le moteur à chaque enregistrement : rien ne part sans logement acheté connu sur cet appareil, ni quand rien n'a changé
-function queueDraft(state,files){try{if(!enabled()||!state||!state.edlId||!uid()||!map(srcOf(state))||archived()[state.edlId]||archiving.has(state.edlId))return;
+function queueDraft(state,files){try{if(!enabled()||!state||!state.edlId||!uid()||!map(srcOf(state))||archived()[state.edlId]||archiving.has(state.edlId)||!sameHome(srcOf(state),state))return;
  const h=hash(state),loc=local(state.edlId);if(loc.h===h&&(loc.synced||loc.refused===h))return;if(loc.h!==h)setLocal(state.edlId,{h,t:Date.now(),synced:false});
  draftPending={state:JSON.parse(JSON.stringify(state)),files:(files||[]).slice(),h,t:local(state.edlId).t};scheduleDraft(1400)}catch(_){}}
 const strip=p=>{if(!p)return null;const {previous,...rest}=p;return rest};
