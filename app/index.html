@@ -170,7 +170,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Outil en ligne : constat amiable dégât des eaux, déclaration de sinistre ou contestation d’indemnisation, signés au doigt, PDF prêt pour l’assureur.">
 <link rel="canonical" href="https://vitfix.fr/app/">
-<meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="Vitfix"><meta property="og:title" content="Constat dégât des eaux en ligne : remplir et signer | Vitfix"><meta property="og:description" content="Outil en ligne : constat amiable dégât des eaux, déclaration de sinistre ou contestation d’indemnisation, signés au doigt, PDF prêt pour l’assureur."><meta property="og:url" content="https://vitfix.fr/app/"><meta property="og:image" content="https://vitfix.fr/images/og-assurance.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Goutte d’eau jaune sur fond noir"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="Vitfix"><meta property="og:title" content="Constat dégât des eaux en ligne : remplir et signer | Vitfix"><meta property="og:description" content="Outil en ligne : constat amiable dégât des eaux, déclaration de sinistre ou contestation d’indemnisation, signés au doigt, PDF prêt pour l’assureur."><meta property="og:url" content="https://vitfix.fr/app/"><meta property="og:image" content="https://vitfix.fr/images/og-constat.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Goutte d’eau bleue sur fond noir"><meta name="twitter:card" content="summary_large_image">
 <!--ga--><script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
 gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',wait_for_update:500});
@@ -300,6 +300,8 @@ const party=P=>[
   {k:P+'_domdesc',l:'Nature des dommages',ty:'text',h:'Décrivez brièvement les dommages que vous avez chez vous. Exemple : « Le plafond de la salle de bain est taché, la peinture du couloir est cloquée et le parquet a gonflé. »',if:x=>x[P+'_dom']==='oui',sub:1}]}
 ];
 
+/* Réponses de la cause et de la nature de la fuite montrées à la partie invitée (même liste côté serveur : open_share_link) */
+const CAUSEK=['_route','rech','rechqui','ident','repar','orig','origprec','nat','canal1','canal2','canal3','infil','autretxt','entr','entrpq','entrnom'];
 /* Légende des cases A / B de « L'origine est située chez », selon le choix fait à l'accueil */
 const ORIGLAB={voisin:['chez moi','chez le voisin'],syndic:['chez moi','dans les parties communes'],moi:['chez le voisin touché','chez moi']};
 /* Note à côté de « Signature partie A / B », selon le choix fait à l'accueil */
@@ -1345,7 +1347,8 @@ const CloudSim=(()=>{
   async openShareLink(token){const info=await rpc(()=>{const l=link(token),z=rd('dossiers',{})[l.dossierId];if(!z||!z.constat)throw E('introuvable','Ce lien n’existe pas.');
    const c=z.constat,P=l.party,O=P==='B'?'A':'B',g=k=>c[O+'_'+k]||'';
    return{role:l.role,party:P,expiresAt:l.expiresAt,adresse:c.adresse||'',date:c.date||'',declarant:g('nom'),
-    resume:{partie:O,qual:g('qual'),occ:g('occ'),etage:g('etage'),bat:g('bat'),assureur:g('assureur'),contrat:g('contrat')},
+    resume:{partie:O,qual:g('qual'),occ:g('occ'),etage:g('etage'),bat:g('bat'),assureur:g('assureur'),contrat:g('contrat'),dom:g('dom'),domdesc:g('domdesc')},
+    cause:Object.fromEntries(CAUSEK.filter(k=>c[k]!=null&&c[k]!=='').map(k=>[k,c[k]])),
     prefill:Object.fromEntries(Object.entries(c).filter(([k])=>k.startsWith(P+'_')))}});
    const l=link(token);let ph=[];try{ph=(await pall(l.dossierId)).map(pmeta)}catch(e){}
    return{...info,photos:ph}},
@@ -1893,9 +1896,23 @@ const Acc=(()=>{
   page('voisin','Constat dégât des eaux',i.role==='syndic'?'Un occupant de l’immeuble vous demande de remplir votre partie':'Un voisin vous demande de remplir votre partie',
    `<div class="card"><h3>${esc(nom)} vous a envoyé un constat</h3><p>Dégât des eaux${i.date?' du '+fr(i.date):''}${a?(/^\d/.test(a)?' au ':' — ')+esc(a):''}. Remplissez la partie ${P} et signez : chacun recevra le PDF final.</p>
    <div class="stack"><button class="btn pri" type="button" data-acc="pfill">Voir et remplir ma partie</button>${user?'':'<button class="btn" type="button" data-acc="vsignup">Garder ce constat dans un compte</button>'}</div><p class="small">${user?'':'Le compte est gratuit et facultatif. '}Lien valable jusqu’au ${frT(i.expiresAt)}, pour une seule personne.</p></div>
-   <div class="card recap${O}"><h3><span class="tag ${O}">${O}</span>Partie de ${esc(clean1(i.declarant)||'l’autre personne')}</h3><p>${esc(res||'Informations non renseignées.')}</p><div id="accthumbs">${thumbs()}</div></div>
+   <div class="card recap${O}"><h3><span class="tag ${O}">${O}</span>Partie de ${esc(clean1(i.declarant)||'l’autre personne')}</h3><p>${esc(res||'Informations non renseignées.')}</p>${r.dom?`<p><b>Dommages subis :</b> ${r.dom==='oui'?esc(clean1(r.domdesc)||'oui, sans précision'):'aucun'}</p>`:''}<div id="accthumbs">${thumbs()}</div></div>
+   ${causeHTML(i)}
    <div class="card"><h3>Vos données</h3><p style="font-size:14px">Les informations que vous saisissez sont gardées par Vitfix sur un serveur en Europe, pour établir ce constat. Elles sont visibles par ${esc(clean1(i.declarant)||'la personne qui vous a envoyé le lien')} et vous seulement. <a href="${PRIVACY}" target="_blank" rel="noopener">En savoir plus</a></p>
    ${user?`<p class="small">Vous êtes connecté : ${esc(user.email)}. Ce constat sera aussi visible dans votre compte.</p>`:''}</div>`);
+ }
+ /* Cause, origine et nature de la fuite déclarées : la partie invitée signe le même constat, elle les relit avant */
+ function causeHTML(i){
+  if(!i.cause)return'';/* ancien serveur : rien à montrer plutôt qu'un faux « pas renseignées » */
+  const x=i.cause,P=i.party,O=P==='B'?'A':'B',nomO=clean1(i.declarant)||'l’autre partie';
+  const who=k=>k==='ailleurs'?'Ailleurs'+(clean1(x.origprec)?' : '+clean1(x.origprec):''):k===P?`Partie ${P} (vous)`:k===O?`Partie ${O} (${nomO})`:k;
+  const steps=CSTEPS.filter(st=>st.fields.some(f=>f.k==='rech'||f.k==='nat'||f.k==='entr'));
+  const rows=steps.flatMap(st=>st.fields.filter(f=>CAUSEK.includes(f.k)&&f.k!=='origprec'&&(!f.if||f.if(x))).map(f=>{
+   const v=x[f.k];if(v==null||v===''||(Array.isArray(v)&&!v.length))return null;
+   if(f.k==='orig')return[f.l,who(v)];
+   const o=f.o?(typeof f.o==='function'?f.o(x):f.o):null;
+   return[f.l.replace(/ \?$/,'').replace(/ \(une ou plusieurs réponses\)/,''),o?[].concat(v).map(y=>(o.find(p=>p[0]===y)||[,y])[1]).join(', '):clean1(v)]})).filter(Boolean);
+  return `<div class="card"><h3>Cause et origine indiquées par ${esc(nomO)}</h3>${rows.length?`<div class="recap"><dl>${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div><p class="small" style="margin-top:16px">Vous signez le même constat : si ces informations sont inexactes, prévenez ${esc(nomO)} avant de signer.</p>`:'<p>Pas encore renseignées.</p>'}</div>`;
  }
  function errScr(e){
   const T={expire:['Ce lien a expiré','Un lien de partage est valable 30 jours. Demandez à la personne qui vous l’a envoyé d’en créer un nouveau.'],

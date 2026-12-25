@@ -124,7 +124,11 @@ begin
     'adresse', coalesce(c->>'adresse',''), 'date', coalesce(c->>'date',''), 'declarant', coalesce(c->>(o||'_nom'),''),
     'resume', jsonb_build_object('partie', o, 'qual', coalesce(c->>(o||'_qual'),''), 'occ', coalesce(c->>(o||'_occ'),''),
        'etage', coalesce(c->>(o||'_etage'),''), 'bat', coalesce(c->>(o||'_bat'),''),
-       'assureur', coalesce(c->>(o||'_assureur'),''), 'contrat', coalesce(c->>(o||'_contrat'),'')),
+       'assureur', coalesce(c->>(o||'_assureur'),''), 'contrat', coalesce(c->>(o||'_contrat'),''),
+       'dom', coalesce(c->>(o||'_dom'),''), 'domdesc', coalesce(c->>(o||'_domdesc'),'')),
+    -- Cause et nature de la fuite : la partie invitée signe le même constat, elle doit pouvoir les relire avant
+    'cause', coalesce((select jsonb_object_agg(e.k, e.v) from jsonb_each(c) e(k, v)
+                       where e.k in ('_route','rech','rechqui','ident','repar','orig','origprec','nat','canal1','canal2','canal3','infil','autretxt','entr','entrpq','entrnom')), '{}'::jsonb),
     'prefill', coalesce((select jsonb_object_agg(e.k, e.v) from jsonb_each(c) e(k, v) where left(e.k, 2) = p || '_'), '{}'::jsonb),
     'photos', coalesce((select jsonb_agg(jsonb_build_object('id', ph.id, 'cap', ph.caption, 'size', ph.size, 'w', ph.w, 'h', ph.h, 't', ph.t) order by ph.t)
                         from public.photos ph where ph.dossier_id = z.id), '[]'::jsonb));
