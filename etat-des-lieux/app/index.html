@@ -130,6 +130,8 @@ header{border-bottom:3px solid var(--acc)}
 .etats button.on.usage,.etats button.on.mauvais,.etats button.on.na{color:#fff}
 .opt input:checked+span,.steps button.on,.etats button.on:not(.usage):not(.mauvais):not(.na){box-shadow:inset 0 0 0 2px light-dark(#0d0d0d,transparent)}
 .opt input:checked+span::before{content:"✓";font-weight:800}
+.opt span>span{min-height:0;padding:0;border:0;background:none}
+.opt input:checked+span>[aria-hidden]{display:none}
 .steps button.done{border-color:var(--mute)}
 .btn.pri:focus-visible,.opt input:focus-visible+span,.steps button:focus-visible,.etats button:focus-visible{border-color:var(--focus)}
 </style>
