@@ -2002,6 +2002,15 @@ const Acc=(()=>{
    ${finP?`<div class="card"><h3>Déclarer le sinistre à votre assureur</h3><p>Chacun déclare le dégât des eaux à son propre assureur, dans les 5 jours ouvrés${/^(syndic|gerant)$/.test(c[finP+'_qual']||'')?' (pour le syndic : l’assureur de l’immeuble)':''}. Le courrier reprend les informations du constat : vous n’avez qu’à vérifier et compléter.</p><button class="btn pri" type="button" data-acc="pdecl">Préparer ma déclaration à mon assureur</button></div>`:''}
    <button class="btn" type="button" data-acc="home">Aller à l’accueil de l’appli</button>`);
  }
+ /* Site seulement : un encart pour une appli Vitfix avant le premier PDF de la partie invitée. Ni service extérieur ni suivi ; un seul bouton pour passer. */
+ let promoVu=NATIVE;
+ function promo(){promoVu=true;
+  page('promo','Constat signé','Encore un geste pour votre PDF',`<div class="card"><p class="small" style="margin:0 0 12px">Publicité Vitfix</p>
+   <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><span aria-hidden="true" style="flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#0F7D4B"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M14 12h.01"/></svg></span><h3 style="margin:0">État des lieux, par Vitfix</h3></div>
+   <p>Vous louez ou vous déménagez ? Faites l’état des lieux d’entrée ou de sortie sur votre téléphone : pièces, photos, signatures et PDF.</p>
+   <a class="btn" style="display:grid;place-items:center;text-decoration:none" href="https://vitfix.fr/etat-des-lieux-entree-sortie/" target="_blank" rel="noopener">Découvrir l’appli</a></div>
+   <button class="btn pri" type="button" data-acc="fpdf2">Continuer vers mon PDF</button>`);
+ }
  function pdecl(){const c=fin,P=finP;if(!c||!P)return;
   showView('form');setMode('decl');constatSrc=c;
   try{prefill(P);assFrom(P);if(/^(syndic|gerant)$/.test(c[P+'_qual']||'')){d.qual='autre';d.ctype='autre'}d._constat=c;d.constat='oui';save()}finally{constatSrc=null}
@@ -2020,6 +2029,7 @@ const Acc=(()=>{
   if(scr==='code')return emailScr();
   if(scr==='detail'||scr==='compte')return hist();
   if(scr==='photos')return detail(DZ.id);
+  if(scr==='promo')return doneScr(fin,finP);
   if(scr==='share'){if(shareFrom==='form'&&DZ&&DZ.id===d._dossier)localDz=DZ;return shareFrom==='form'?backToForm():detail(DZ.id)}
   return home();
  }
@@ -2055,7 +2065,8 @@ const Acc=(()=>{
    case'del2':if(!$('#accdelok')||!$('#accdelok').checked)break;await busy(b,'Suppression…',()=>Cloud.deleteAccount());user=null;unstamp();
     flash='Votre compte a été supprimé. Ce qui est sur ce téléphone n’a pas été effacé.';home();break;
    case'pfill':pfill();break;
-   case'fpdf':await finDoc(b,false);break;case'fmail':await finDoc(b,true);break;
+   case'fpdf':if(!promoVu){promo();break}await finDoc(b,false);break;
+   case'fpdf2':doneScr(fin,finP);await finDoc(C().querySelector('[data-acc=fpdf]'),false);break;case'fmail':await finDoc(b,true);break;
   }}catch(e){say(emsg(e),1,a==='del2'?'accout2':a==='rshare'&&view==='form'?'accsend':'accout')}
  }
  document.addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(b&&!b.disabled)act(b.dataset.acc,b)});
