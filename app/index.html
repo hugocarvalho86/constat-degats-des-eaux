@@ -660,7 +660,7 @@ function recapHTML(){
   <button type="button" class="btn pri" id="mail">Envoyer par mail (PDF joint)</button>
   <button type="button" class="btn" id="dl">Enregistrer le PDF</button>
   <p class="mailbox" id="mailinfo">${NATIVE?M().mailInfo:'Le PDF est joint si votre navigateur le permet ; sinon, enregistrez-le puis joignez-le au mail.'}</p>
- </div>${mode==='decl'||mode==='contest'?lrarHTML()+devisHTML():''}${M().recapAfter?M().recapAfter():''}${Agenda.html(reminders())}${mode==='decl'||mode==='contest'?'':lrarHTML()+devisHTML()}<div id="out"></div>`;
+ </div><div id="out"></div>${mode==='decl'||mode==='contest'?lrarHTML()+devisHTML():''}${M().recapAfter?M().recapAfter():''}${Agenda.html(reminders())}${mode==='decl'||mode==='contest'?'':lrarHTML()+devisHTML()}`;
 }
 /* Envoi en recommandé avec AR par un service en ligne (déclaration et contestation ; l'utilisateur paie sur le site du service) */
 const LRAR_LINKS=[['La Poste','https://www.laposte.fr/envoi-courrier-en-ligne'],['Merci Facteur','https://www.merci-facteur.com/lettres/lrar/lettre-recommandee.php']];
@@ -1106,7 +1106,7 @@ async function sendMail(bytes,parts,dialog){
 
 function bindRecap(){
  Agenda.bind(reminders());Ads.prepare();
- const out=$('#out'),say=(t,err)=>out.innerHTML=`<div class="msg${err?' err':''}">${t}</div>`;
+ const out=$('#out'),say=(t,err)=>{out.innerHTML=`<div class="msg${err?' err':''}">${t}</div>`;out.scrollIntoView({block:'center'})};
  const busy=async(b,fn)=>{const lab=b.textContent;b.disabled=true;b.textContent='Génération…';try{await fn(await buildPDF());Stats.ev('document_pdf',{document:mode})}catch(e){if(cancelled(e))say('Envoi annulé.');else say('Impossible de terminer : '+esc(e&&e.message||e),1)}b.disabled=false;b.textContent=lab};
  $('#dl').onclick=e=>busy(e.currentTarget,async bytes=>{
   if(NATIVE){
@@ -1596,14 +1596,17 @@ const Acc=(()=>{
  const ddate=z=>(z.constat&&z.constat.date)||(z.decl&&z.decl.date)||(z.contest&&z.contest.date)||'';
  const adr=z=>clean1(z.constat&&z.constat.adresse)||clean1(z.decl&&(z.decl.lieu||z.decl.adr))||clean1(z.contest&&z.contest.adr)||'Adresse à compléter';
  const both=z=>!!(z.constat&&z.constat.sigA&&z.constat.sigB);
+ /* L'autre partie a signé et pas moi : son nom, sinon '' */
+ const aSigner=z=>{const c=z.constat||{},me=c._route==='moi'?'B':'A',ot=me==='A'?'B':'A';
+  return z.mine!==false&&c['sig'+ot]&&!c['sig'+me]?(c._route==='syndic'?'le syndic':c._route==='voisin'||c._route==='moi'?'le voisin':'l’autre partie'):''};
  function etat(z){const c=z.constat||{},s=z.share;
-  if(both(z))return z.sentAt?{k:'sent',t:'Envoyé à l’assureur'}:{k:'ok',t:'Signé par les deux'};
+  if(both(z))return z.sentAt?{k:'ok',t:'Signé par les deux · Mail préparé'}:{k:'ok',t:'Signé par les deux'};
   if(z.mine===false&&z.partBAt)return{k:'sent',t:'Signé par vous'};
   if(s&&s.status==='actif')return{k:'wait',t:'En attente '+roleDu(s.role)};
-  if(z.sentAt)return{k:'sent',t:'Envoyé à l’assureur'};
+  if(aSigner(z))return{k:'wait',t:'Signé par '+aSigner(z)+' : à signer par vous'};
+  if(z.sentAt)return{k:'sent',t:'Mail préparé'};
   if(!z.constat)return{k:'sent',t:z.contest?'Contestation préparée':'Déclaration préparée'};
-  if(c.sigA||c.sigB){const me=c._route==='moi'?'B':'A',oth=c._route==='syndic'?'le syndic':c._route==='voisin'||c._route==='moi'?'le voisin':'l’autre partie';
-   return c['sig'+me]?{k:'sent',t:'Signé par vous'}:{k:'wait',t:'Signé par '+oth+' : à signer par vous'}}
+  if(c.sigA||c.sigB)return{k:'sent',t:'Signé par vous'};
   return{k:'sent',t:'Brouillon'}}
  function cause(z){const c=z.constat;if(!c)return z.decl?tlab(z.decl):z.contest?tlab(z.contest):'';
   const INF={toiture:'la toiture',terrasse:'la terrasse',facade:'la façade',fenetre:'une fenêtre',joint:'un joint d’étanchéité'};
@@ -1687,7 +1690,7 @@ const Acc=(()=>{
 
  /* ----- Accueil : encart de création de compte, ou raccourci vers l'historique ----- */
  function homeLine(){if(!list)return'…';const n=list.length;if(!n)return'Aucun dossier pour l’instant';
-  const w=list.filter(z=>etat(z).k==='wait'),r=new Set(w.map(z=>z.share.role));
+  const w=list.filter(z=>etat(z).k==='wait'&&z.share&&z.share.status==='actif'),r=new Set(w.map(z=>z.share.role));
   return `${n} dossier${n>1?'s':''}${w.length?` · ${w.length} en attente${r.size===1?' '+roleDu([...r][0]):''}`:''}`}
  function homeCard(){
   const el=$('#acchome');if(!el||user===undefined)return;
@@ -1788,9 +1791,11 @@ const Acc=(()=>{
   let st=`<em class="pill p-${e.k}" style="margin:0 0 10px">${esc(e.t)}</em>`,btn='';
   if(!z.mine)st+=`<p>Ce constat vous a été envoyé par un lien de partage. Vous l’avez rempli et signé${z.partBAt?' le '+frT(z.partBAt):''}.</p>`;
   else if(!z.constat)st+='<p>Ce dossier ne contient pas encore de constat amiable.</p>';
-  else if(both(z))st+=`<p>Constat signé par les deux parties${z.partBAt?' le '+frT(z.partBAt):''}.${z.sentAt?' Envoyé à l’assureur le '+frT(z.sentAt)+'.':''}</p>`;
+  else if(both(z))st+=`<p>Constat signé par les deux parties${z.partBAt?' le '+frT(z.partBAt):''}.${z.sentAt?' Mail préparé le '+frT(z.sentAt)+'.':''}</p>`;
   else if(s&&s.status==='actif'){st+=`<p>Lien envoyé le ${frT(s.createdAt)}, valable jusqu’au ${frT(s.expiresAt)}. Cet écran se met à jour dès que ${roleL(s.role)} a signé.</p>`;
    btn='<button class="btn" type="button" data-acc="reshare">Renvoyer le lien</button><button class="btn danger" type="button" data-acc="revoke">Annuler le lien</button>'}
+  else if(aSigner(z)){const q=aSigner(z);st+=`<p>${q[0].toUpperCase()+q.slice(1)} a signé${z.partBAt?' le '+frT(z.partBAt):''} : il manque votre signature.</p>`;
+   btn='<button class="btn pri" type="button" data-acc="signer">Signer le constat</button>'}
   else{st+=`<p>${s&&s.status==='annule'?'Le lien de partage a été annulé. ':s&&s.status==='expire'?'Le lien de partage a expiré le '+frT(s.expiresAt)+'. ':''}L’autre partie n’a pas encore signé.</p>`;
    btn='<button class="btn pri" type="button" data-acc="reshare">Faire remplir l’autre partie</button>'}
   if(z.mine&&z.constat)btn+='<button class="btn" type="button" data-acc="resume">Reprendre ou modifier le constat</button>';
@@ -1803,8 +1808,8 @@ const Acc=(()=>{
   if(z.photos)docs+=row(`Photos (${z.photos})`,'<button type="button" class="link" data-acc="photos">Voir</button>');
   let next='';
   if(z.mine&&z.constat&&c.date){const lim=ouvres(c.date,5),late=lim<today,full=both(z),qui=z.share?roleL(z.share.role):'l’autre partie';
-   next=z.sentAt?`<div class="card"><h3>Prochaine étape</h3><p>Envoyé à votre assureur le ${frT(z.sentAt)}. Gardez une copie du PDF${full?'':`. Dès que ${qui} aura signé, envoyez-lui le constat complet`}.</p><button class="btn" type="button" data-acc="send">Revoir la déclaration</button><div id="accout3"></div></div>`
-    :`<div class="card yel"><h3>Prochaine étape</h3><p>${late?`Le délai de 5 jours ouvrés est passé depuis le ${frL(lim)} : déclarez le sinistre à votre assureur dès que possible.`:`Déclarez le sinistre à votre assureur avant le ${frL(lim)} (5 jours ouvrés).`} Nous préparons le courrier avec vos dommages, et le constat est joint au PDF.${full?'':`</p><p>L’idéal est d’envoyer le constat rempli et signé par les deux. Mais si ${qui} n’a pas encore signé, n’attendez pas : envoyez la déclaration dans le délai, le constat complet suivra.`}</p><button class="btn pri" type="button" data-acc="send">Préparer la déclaration à mon assureur</button><div id="accout3"></div></div>`}
+   next=z.sentAt?`<div class="card"><h3>Prochaine étape</h3><p>Mail préparé le ${frT(z.sentAt)}. Vérifiez qu’il est bien parti à votre assureur : ${late?`le délai de 5 jours ouvrés est passé depuis le ${frL(lim)}`:`vous avez jusqu’au ${frL(lim)} (5 jours ouvrés)`}. Gardez une copie du PDF${full?'':aSigner(z)?'. Dès que vous aurez signé, envoyez-lui le constat complet':`. Dès que ${qui} aura signé, envoyez-lui le constat complet`}.</p><button class="btn" type="button" data-acc="send">Revoir la déclaration</button><div id="accout3"></div></div>`
+    :`<div class="card yel"><h3>Prochaine étape</h3><p>${late?`Le délai de 5 jours ouvrés est passé depuis le ${frL(lim)} : déclarez le sinistre à votre assureur dès que possible.`:`Déclarez le sinistre à votre assureur avant le ${frL(lim)} (5 jours ouvrés).`} Nous préparons le courrier avec vos dommages, et le constat est joint au PDF.${full?'':`</p><p>L’idéal est d’envoyer le constat rempli et signé par les deux. Mais s’il manque une signature, n’attendez pas : envoyez la déclaration dans le délai, le constat complet suivra.`}</p><button class="btn pri" type="button" data-acc="send">Préparer la déclaration à mon assureur</button><div id="accout3"></div></div>`}
   $('#ttl').textContent=dt?'Dégât du '+frL(dt):'Dégât des eaux';$('#sub').textContent=adr(z);document.title=$('#ttl').textContent;
   C().innerHTML=top('Mes dégâts des eaux','hist')+`<div class="card">${st}${btn?`<div class="stack">${btn}</div>`:''}<div id="accout"></div></div>
    <div class="card"><h3>Documents</h3>${docs||'<p>Aucun document.</p>'}<div id="accout2"></div></div>${next}`;
@@ -2052,7 +2057,7 @@ const Acc=(()=>{
    case'nothing':say('');break;
    case'resume':await resume();break;case'resume2':await busy(b,'Un instant…',()=>resume(b.dataset.step===''?null:+b.dataset.step,true));break;
    case'photos':await photosScr();break;
-   case'phedit':await resume(CSTEPS.findIndex(x=>x.photos));break;case'exphotos':await exPhotos(b);break;
+   case'signer':await resume(CSTEPS.findIndex(x=>x.sign));break;case'phedit':await resume(CSTEPS.findIndex(x=>x.photos));break;case'exphotos':await exPhotos(b);break;
    case'todecl':if(DZ&&DZ.constat)declFor(DZ);else openForm('decl');break;
    case'pdf':await pdf(b.dataset.m,b);break;case'send':declFor(DZ);break;
    case'copy':await copy(b);break;case'nshare':await nshare();break;case'pdecl':pdecl();break;case'sharedone':if(shareFrom==='form'){if(DZ&&DZ.id===d._dossier)localDz=DZ;if(STEPS[cur]&&STEPS[cur].p===otherP())cur=skipP(otherP());backToForm()}else await detail(DZ.id);break;
