@@ -2383,7 +2383,7 @@ const canDepot=()=>edlFr()&&edlS()&&d.bail!=='mobilite'&&(!ONLY||ONLY==='depot'|
 /* Date limite de restitution : 1 mois seulement si l'appli a tout comparé sans évolution ; sinon 2 mois (par prudence quand elle ne peut pas conclure) */
 const depotLim=()=>{const c=d.remise||d.edlDate;return c?addMonths(c,edlConf()==='oui'?1:2):null};
 // Une photo notée supprimée (_phDel) peut être encore sur l'appareil, si une version plus ancienne y a été rouverte : elle n'est plus montrée, et n'est effacée qu'avec son état des lieux
-const edlEntPh=()=>{if(!edlCmp())return[];const a=edlArch().find(x=>x.edlId===d.refId),s=(a&&a._phDel)||[];return photos.filter(p=>p.doc==='edl'&&p.edl===d.refId&&!s.includes(p.id))};
+const edlEntPh=()=>{if(!edlCmp())return[];const a=edlArch().find(x=>x.edlId===d.refId),s=(a&&a._phDel)||[];return photos.filter(p=>p.doc==='edl'&&p.edl===d.refId&&!s.includes(p.id)&&!(d._phMasq||[]).includes(p.id))};
 const edlPhAll=()=>[...myPh(),...edlEntPh()];
 // Photos effacées volontairement (état des lieux seulement) : notées dans l'état pour que la sauvegarde en ligne les retire aussi
 const edlPhDel=ids=>{if(view!=='edl'||!ids.length)return;d._phDel=[...new Set([...(d._phDel||[]),...ids])].slice(-300)};
@@ -2774,7 +2774,7 @@ const EDL={
  get steps(){return edlSteps()},
  get newLabel(){return tv('Nouvel état des lieux')},backLabel:'l’état des lieux',folder:'EtatsDesLieux',get creator(){return ONLY==='edl'?'État des lieux - Vitfix':'Attestations faciles - Vitfix'},
  roomPhotos:1,maxPh:60,maxPhRoom:6,roomMax:r=>r==='__cpt'?2*Math.max(1,(d.cpt||[]).length):6,shrinkOpt:{max:1200,q:.7},
- phMine:p=>p.edl===d.edlId&&!(d._phDel||[]).includes(p.id),phMeta:room=>({room:room||'',edl:d.edlId,phase:d.phase,date:today}),get phLimit(){return tv('6 photos par pièce et 60 par état des lieux au maximum')},
+ phMine:p=>p.edl===d.edlId&&!(d._phDel||[]).includes(p.id)&&!(d._phMasq||[]).includes(p.id),phMeta:room=>({room:room||'',edl:d.edlId,phase:d.phase,date:today}),get phLimit(){return tv('6 photos par pièce et 60 par état des lieux au maximum')},
  phIntro:()=>'',phBtn:()=>'Prendre une photo',
  get quotaMsg(){return tv('Mémoire pleine : supprimez d’anciens états des lieux ou des photos.')},
  get resetMsg(){return tv('Commencer un nouvel état des lieux, à zéro ? Les réponses, signatures et photos de celui-ci seront effacées : vérifiez que son PDF est enregistré. Les états des lieux d’entrée déjà enregistrés et leurs photos sont conservés.')},
@@ -2877,7 +2877,8 @@ async function shrink(file,opt){
  catch(e){src=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('format d’image non pris en charge'));im.src=URL.createObjectURL(file)})}
  const sc=Math.min(1,MX/Math.max(src.width,src.height)),w=Math.round(src.width*sc),h=Math.round(src.height*sc);
  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(src,0,0,w,h);
- const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',Q));if(!blob)throw new Error('conversion impossible');
+ const u=c.toDataURL('image/jpeg',Q);if(!u.startsWith('data:image/jpeg'))throw new Error('conversion impossible');          // pas toBlob : sur Android, il attend un moment de repos (jusqu'à 12 s)
+ const blob=new Blob([Uint8Array.from(atob(u.slice(u.indexOf(',')+1)),q=>q.charCodeAt(0))],{type:'image/jpeg'});
  return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),blob,w,h,t:Date.now()};
 }
 const phLab=i=>(doc.phLabels||[])[i]||'Photo '+(i+1);

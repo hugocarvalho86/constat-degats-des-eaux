@@ -35,8 +35,8 @@ const fmt=t=>{const x=new Date(t);return isNaN(x)?'':x.toLocaleDateString('fr-FR
 const newRev=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 // Empreinte d'un état (sans l'étape affichée) : sert à savoir si l'utilisateur a vraiment modifié quelque chose
 const hash=st=>{const s=JSON.stringify(st,(k,v)=>k==='_step'?undefined:v)||'';let a=0x811c9dc5,b=0x9e3779b1^s.length;for(let i=0;i<s.length;i++){const ch=s.charCodeAt(i);a=Math.imul(a^ch,16777619);b=Math.imul(b^ch,2246822507)}return (a>>>0).toString(16)+(b>>>0).toString(16)};
-// Même version signée, déjà archivée en entier : même contenu (sans l'étape affichée ni « Autres destinataires », absent du PDF) et mêmes photos. L'empreinte seule ne suffit pas : elle dépend de l'ordre des clés, que la base ne garde pas
-const canon=st=>JSON.stringify(st,(k,v)=>k==='_step'||k==='mailto'?undefined:v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
+// Même version signée, déjà archivée en entier : même contenu (sans l'étape affichée, ni « Autres destinataires » absent du PDF, ni les photos d'autres versions _phMasq) et mêmes photos. L'empreinte seule ne suffit pas : elle dépend de l'ordre des clés, que la base ne garde pas
+const canon=st=>JSON.stringify(st,(k,v)=>k==='_step'||k==='mailto'||k==='_phMasq'?undefined:v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
 const sameSigned=(p,m)=>!!p.archived&&!!p.state&&canon([p.state,(p.photos||[]).map(x=>x.id).sort()])===canon([m.payload||{},(m.photos||[]).map(x=>x.id).sort()]);
 const srcOf=d=>d&&(d.phase==='sortie'&&d.refId?d.refId:d.edlId);
 function msg(s){let n=$('#edl-cloud-notice');if(!n){n=document.createElement('div');n.id='edl-cloud-notice';n.setAttribute('role','status');n.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:2147482000;background:#fff8cc;color:#111;border:1px solid #d6bd39;border-radius:10px;padding:12px;font:14px/1.4 system-ui';document.body.appendChild(n)}n.textContent=W(s);clearTimeout(n._t);n._t=setTimeout(()=>n.remove(),9000)}
@@ -333,6 +333,8 @@ async function deleteAccount(){if(busy)return;
  busy=true;try{const s=await ses();if(!s)throw Error('Connexion au réseau nécessaire pour supprimer le compte.');
   await api('/functions/v1/supprimer-compte',{method:'POST',body:'{}'},s.access_token);
   const u=s.user.id;clearMaps();setPending(pendingList().filter(p=>p.uid&&p.uid!==u));[LOCAL,ARCH,ARCHREF,INTENT,REFUSED,REFUSED+'_msg',REFUSED+'_auto'].forEach(k=>localStorage.removeItem(k));clearSession();setEmail('');delete H.free[u];H.unsent=H.unsent.filter(x=>x.uid!==u);saveHomes();
+  // les autres versions signées n'existent plus en ligne : leurs photos encore sur le téléphone redeviennent visibles
+  for(const k of ['attest_edl_v1',BEFORE]){const x=jget(k,null);if(x&&x._phMasq){delete x._phMasq;jset(k,x)}}const cs=curState();if(cs)delete cs._phMasq;
   msg('Compte supprimé. Les copies enregistrées sur ce téléphone restent.');await render()}
  catch(x){msg('La suppression n’a pas abouti : '+(x.message||'réessayez plus tard')+'. Vous pouvez aussi passer par '+DELETE_URL)}finally{busy=false}}
 
@@ -351,13 +353,20 @@ async function download(path){if(busy)return;busy=true;const tab=WEB?openTab('',
 /* Restauration : dit ce qui sera remplacé ; ne supprime aucune photo du téléphone */
 async function fetchPhotos(s,list){const files=[];for(let i=0;i<list.length;i+=4){const got=await Promise.all(list.slice(i,i+4).map(async p=>{const r=await tfetch(root+'/storage/v1/object/edl-photos/'+enc(p.path),{headers:{apikey:key,Authorization:'Bearer '+s.access_token}},120000);if(!r.ok)throw Error('Impossible de télécharger une photo.');return {...p,blob:await r.blob(),doc:'edl'}}));files.push(...got)}return files}
 const phaseLab=p=>p==='sortie'?'de sortie':'d’entrée',labOf=d=>[d&&d.logadr,d&&d.logcp,d&&d.logville].map(x=>String(x||'').trim()).filter(Boolean).join(', ')||'Logement';
+// Photos qui ne sont que dans d'autres versions signées de cet état des lieux (ou de son entrée) : la version signée restaurée ne les montre pas (d._phMasq, lu par le moteur).
+// Une photo jamais envoyée en ligne reste toujours visible ; une photo masquée revient avec la version qui la contient
+async function otherPhotos(s,row){const p=row.payload||{};if(!row.signed_at||!p.archived)return[];const own=new Set((p.photos||[]).map(x=>x.id)),out=new Set();
+ for(const id of [...new Set([p.state.edlId,p.phase==='sortie'&&p.state.refId].filter(Boolean))])for(const r of await api('/rest/v1/edl_documents?'+qs({select:'id,photos:payload->photos,archived:payload->archived',owner_id:'eq.'+s.user.id,source_edl_id:'eq.'+id,signed_at:'not.is.null'}),{},s.access_token))
+  if(r.archived)for(const x of r.photos||[])if(!own.has(x.id))out.add(x.id);
+ return[...out].sort()}
 async function restoreDoc(id){if(busy)return;busy=true;try{const s=await ses();if(!s)throw Error('Connectez-vous pour charger la sauvegarde.');
  const rows=await api('/rest/v1/edl_documents?'+qs({select:'id,payload,phase,lease_id,signed_at,created_at',id:'eq.'+id}),{},s.access_token);if(!rows.length)throw Error('Sauvegarde introuvable.');
- const row=rows[0],p=row.payload||{},st=Date.parse(p.updated_at||row.signed_at||row.created_at)||0;if(!p.state)throw Error('Cette sauvegarde ne contient pas les données de reprise.');
+ const row=rows[0],p=row.payload||{},st=Date.parse(p.updated_at||row.signed_at||row.created_at)||0;if(!p.state)throw Error('Cette sauvegarde ne contient pas les données de reprise.');const masq=await otherPhotos(s,row);if(masq.length)p.state._phMasq=masq;else delete p.state._phMasq;
  let cur=null;try{cur=JSON.parse(localStorage.getItem('attest_edl_v1')||'null')}catch(_){}
  let txt='Charger sur ce téléphone l’état des lieux '+phaseLab(p.phase)+' « '+labOf(p.state)+' » ('+(row.signed_at?'signé':'brouillon')+', enregistré en ligne le '+fmt(st)+', '+((p.photos||[]).length)+' photo(s)) ?\n\n';
  if(cur&&cur.edlId){const loc=local(cur.edlId);txt+='Il remplacera l’état des lieux ouvert sur ce téléphone : '+phaseLab(cur.phase)+' « '+labOf(cur)+' »'+(loc.t?' (modifié le '+fmt(loc.t)+')':'')+'.';if(cur.edlId===p.edlId&&Number(loc.t||0)>st)txt+='\nAttention : la version de ce téléphone est plus récente que celle en ligne.';txt+='\n\nUne copie de l’état des lieux remplacé reste gardée sur le téléphone (bouton « Revenir à l’état des lieux remplacé » dans « Mon compte »), et aucune photo du téléphone n’est supprimée.'}
  else txt+='Aucun état des lieux en cours sur ce téléphone n’est remplacé.';
+ if(masq.length)txt+='\n\nLes photos qui ne sont que dans une autre version signée ne seront pas affichées ici. Pour les revoir, restaurez cette autre version.';
  if(!window.confirm(W(txt)))return;
  const files=await fetchPhotos(s,p.photos||[]);let entree=null;
  if(p.phase==='sortie'&&p.state.refId){const er=await api('/rest/v1/edl_documents?'+qs({select:'payload,signed_at',owner_id:'eq.'+s.user.id,source_edl_id:'eq.'+p.state.refId,phase:'eq.entree',order:'signed_at.desc.nullslast,created_at.desc',limit:'1'}),{},s.access_token);if(er.length&&er[0].payload&&er[0].payload.state){entree=er[0].payload.state;files.push(...await fetchPhotos(s,er[0].payload.photos||[]))}}
