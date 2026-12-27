@@ -35,6 +35,9 @@ const fmt=t=>{const x=new Date(t);return isNaN(x)?'':x.toLocaleDateString('fr-FR
 const newRev=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 // Empreinte d'un état (sans l'étape affichée) : sert à savoir si l'utilisateur a vraiment modifié quelque chose
 const hash=st=>{const s=JSON.stringify(st,(k,v)=>k==='_step'?undefined:v)||'';let a=0x811c9dc5,b=0x9e3779b1^s.length;for(let i=0;i<s.length;i++){const ch=s.charCodeAt(i);a=Math.imul(a^ch,16777619);b=Math.imul(b^ch,2246822507)}return (a>>>0).toString(16)+(b>>>0).toString(16)};
+// Même version signée, déjà archivée en entier : même contenu (sans l'étape affichée ni « Autres destinataires », absent du PDF) et mêmes photos. L'empreinte seule ne suffit pas : elle dépend de l'ordre des clés, que la base ne garde pas
+const canon=st=>JSON.stringify(st,(k,v)=>k==='_step'||k==='mailto'?undefined:v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
+const sameSigned=(p,m)=>!!p.archived&&!!p.state&&canon([p.state,(p.photos||[]).map(x=>x.id).sort()])===canon([m.payload||{},(m.photos||[]).map(x=>x.id).sort()]);
 const srcOf=d=>d&&(d.phase==='sortie'&&d.refId?d.refId:d.edlId);
 function msg(s){let n=$('#edl-cloud-notice');if(!n){n=document.createElement('div');n.id='edl-cloud-notice';n.setAttribute('role','status');n.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:2147482000;background:#fff8cc;color:#111;border:1px solid #d6bd39;border-radius:10px;padding:12px;font:14px/1.4 system-ui';document.body.appendChild(n)}n.textContent=W(s);clearTimeout(n._t);n._t=setTimeout(()=>n.remove(),9000)}
 
@@ -417,14 +420,14 @@ async function syncDraft(){if(draftBusy||!draftPending)return;const item=draftPe
  else again=true}finally{draftBusy=false;if(again&&!draftPending){draftPending=item;draftTry++;scheduleDraft(Math.min(300000,5000*2**Math.min(draftTry,6)))}else if(draftPending&&!draftTimer)scheduleDraft(900)}}
 function queueCurrentDraft(){try{const e=window.__attest&&window.__attest.edl;if(e){const x=e.state();if(x.view==='edl')queueDraft(x.d,e.photos?e.photos():[])}}catch(_){}}
 
-/* Archive du PDF signé : appelée sans attente par le moteur ; une seule version signée par contenu (empreinte m.fingerprint) */
-const inflight=new Set(),ARCHREF='edl_cloud_archive_refused_v1';             // versions signées refusées par le serveur (limite de 5) : pas renvoyées
+/* Archive du PDF signé : appelée sans attente par le moteur ; une seule version signée par contenu (empreinte m.fingerprint, sinon sameSigned) */
+const inflight=new Set(),ARCHREF='edl_cloud_archive_refused_v2';             // versions signées refusées par le serveur (limite de 5) : pas renvoyées ; v2 oublie les refus de doublons d'avant la 1.7.7
 async function archive(pdf,m){if(!enabled()||!m||!m.edlId)return;const fp=m.fingerprint||'',k=m.edlId+'|'+fp;if(fp&&archived()[m.edlId]===fp)return;if(fp&&(jget(ARCHREF,{})||{})[m.edlId]===fp){msg('Le PDF reste sur ce téléphone. Cette version signée n’est pas copiée en ligne : la sauvegarde en garde 5 au plus par état des lieux d’entrée ou de sortie d’un logement.');return}if(inflight.has(k))return;inflight.add(k);archiving.add(m.edlId);
  try{if(draftPending&&draftPending.state.edlId===m.edlId)draftPending=null;for(let i=0;draftBusy&&i<400;i++)await new Promise(r=>setTimeout(r,50));
   const s=await ses();if(!s){if(map(srcOf(m)))msg('Le PDF reste sur ce téléphone. La copie en ligne n’a pas pu être faite : vérifiez la connexion internet et votre compte, puis enregistrez de nouveau le PDF.');return}const tok=s.access_token,u=s.user.id,src=srcOf(m);let lease=map(src);if(!lease){await refreshAccount();lease=map(src)}if(!lease)return;
   if(!await activeEnt(s,lease))return;
   const rows=await api('/rest/v1/edl_documents?'+qs({select:'id,payload,signed_at',owner_id:'eq.'+u,source_edl_id:'eq.'+m.edlId,order:'created_at.desc'}),{},tok);
-  const same=fp?rows.find(r=>r.signed_at&&r.payload&&r.payload.fingerprint===fp):null;
+  const same=rows.find(r=>r.signed_at&&r.payload&&(fp&&r.payload.fingerprint===fp||sameSigned(r.payload,m)))||null;
   if(same&&same.payload.archived){markArchived(m.edlId,fp);return}
   const base=same||rows.find(r=>!r.signed_at)||null,payload={edlId:m.edlId,date:m.date,phase:m.phase,state:m.payload||{},photos:[],fingerprint:fp,updated_at:new Date().toISOString(),rev:newRev(),archived:false};
   const rec={lease_id:lease,phase:m.phase,country_code:m.countryCode||'fr',payload,signed_at:new Date().toISOString()};let id;
