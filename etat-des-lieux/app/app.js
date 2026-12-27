@@ -2336,7 +2336,7 @@ function archiveEntree(){
  const parties={};for(const k of EDL_PARTIES)if(d[k]!==undefined)parties[k]=d[k];
  parties.locs=(d.locs||[]).map(l=>({id:l.id,civ:l.civ||'',prenom:l.prenom||'',nom:l.nom||'',email:l.email||'',tel:l.tel||''}));
  const rec={edlId:d.edlId,date:d.edlDate,heure:d.edlHeure||'',logadr:d.logadr||'',logcp:d.logcp||'',logville:d.logville||'',logtype:d.logtype||'',surface:d.surface||'',annexes:jcopy(d.annexes||[]),meuble:d.meuble||'vide',bail:d.bail||'classique',...(PAYS_ON?{pays:edlPays()}:{}),...(edlFr()?{}:{champs:Object.fromEntries(edlChampsCles(edlP(),d.cpt).filter(k=>typeof d[k]==='string'&&clean1(d[k])).map(k=>[k,d[k]]))}),
-  parties,cpt:jcopy(d.cpt||[]),cles:jcopy(d.cles||[]),rooms:jcopy(d.rooms||[]),inv:jcopy(d.inv||[]),saved:Date.now()};
+  parties,cpt:jcopy(d.cpt||[]),cles:jcopy(d.cles||[]),rooms:jcopy(d.rooms||[]),inv:jcopy(d.inv||[]),...(d._phDel?{_phDel:d._phDel.slice()}:{}),saved:Date.now()};
  const a=edlArch().filter(x=>x.edlId!==d.edlId);a.push(rec);const drop=[];while(a.length>edlMaxArch())drop.push(a.shift());
  try{localStorage.setItem(EDL_ARCH,JSON.stringify(a))}catch(e){quota(true);return false}
  for(const x of drop)edlDropPhotos(x.edlId);
@@ -2382,7 +2382,9 @@ const edlEmails=()=>{const L=[d.b_mail,...(d.locs||[]).map(l=>l.email),d.mand===
 const canDepot=()=>edlFr()&&edlS()&&d.bail!=='mobilite'&&(!ONLY||ONLY==='depot'||EXTRA.includes('depot'));
 /* Date limite de restitution : 1 mois seulement si l'appli a tout comparé sans évolution ; sinon 2 mois (par prudence quand elle ne peut pas conclure) */
 const depotLim=()=>{const c=d.remise||d.edlDate;return c?addMonths(c,edlConf()==='oui'?1:2):null};
-const edlPhAll=()=>[...myPh(),...(edlCmp()?photos.filter(p=>p.doc==='edl'&&p.edl===d.refId):[])];
+// Une photo notée supprimée (_phDel) peut être encore sur l'appareil, si une version plus ancienne y a été rouverte : elle n'est plus montrée, et n'est effacée qu'avec son état des lieux
+const edlEntPh=()=>{if(!edlCmp())return[];const a=edlArch().find(x=>x.edlId===d.refId),s=(a&&a._phDel)||[];return photos.filter(p=>p.doc==='edl'&&p.edl===d.refId&&!s.includes(p.id))};
+const edlPhAll=()=>[...myPh(),...edlEntPh()];
 // Photos effacées volontairement (état des lieux seulement) : notées dans l'état pour que la sauvegarde en ligne les retire aussi
 const edlPhDel=ids=>{if(view!=='edl'||!ids.length)return;d._phDel=[...new Set([...(d._phDel||[]),...ids])].slice(-300)};
 const edlMo=()=>{const b=edlPhAll().reduce((a,p)=>a+(p.blob&&p.blob.size||0),0)+60000;return b/1048576};
@@ -2401,7 +2403,7 @@ function rowsHTML(key,{title,cols,add,min=0,canDel}){
  <button type="button" class="btn" data-rowadd="${key}" style="width:100%;margin-bottom:16px">${esc(add)}</button>`;
 }
 function edlPhotosHTML(rid,max,label){
- const mine=myPh().filter(p=>p.room===rid),ent=edlCmp()?photos.filter(p=>p.doc==='edl'&&p.edl===d.refId&&p.room===rid):[],full=myPh().length>=doc.maxPh;
+ const mine=myPh().filter(p=>p.room===rid),ent=edlEntPh().filter(p=>p.room===rid),full=myPh().length>=doc.maxPh;
  return `<div class="f"><span class="lab">${esc(label)}</span>
  ${ent.length?`<p class="was">Photos de l’entrée (pour comparer, non modifiables) :</p><div class="ph3">${ent.map((p,i)=>`<figure class="ph"><img src="${purl(p)}" alt="Entrée, photo ${i+1}"></figure>`).join('')}</div>`:''}
  ${mine.length?`<div class="ph3">${mine.map((p,i)=>`<figure class="ph"><img src="${purl(p)}" alt="Photo ${i+1}"><figcaption><button type="button" class="link" data-delph="${p.id}">Supprimer</button></figcaption></figure>`).join('')}</div>`:''}
@@ -2692,7 +2694,7 @@ async function edlPDF(){
  if(S&&d.remise)para(`Clés remises le ${fr(d.remise)}.`,{sz:8.6,col:GR});
  // 5. Pièces
  const ROOMS=d.rooms||[],virt=[['__cpt','Compteurs'],['__entree',tv('État des lieux d’entrée (papier)')]];
- const phOf=(rid,ent)=>ent?(CMP?photos.filter(p=>p.doc==='edl'&&p.edl===d.refId&&p.room===rid):[]):myPh().filter(p=>p.room===rid);
+ const phOf=(rid,ent)=>ent?(CMP?edlEntPh().filter(p=>p.room===rid):[]):myPh().filter(p=>p.room===rid);
  ROOMS.forEach((r,ri)=>{const tit=pc(r.nom)||'Pièce';h2(`${ri+1}. ${tit}`);const cmp=S&&r.els.some(e=>e.etatIn||e.comIn);
   if(cmp)table([{t:'Élément',w:128},{t:'État à l’entrée',w:72},{t:'État à la sortie',w:84},{t:'Observations (sortie)'}],r.els.map(el=>{const g=evo(el);return [el.lib,etatLab(el.etatIn)||'—',{t:manq(el)?'Absent à la sortie':(etatLab(el.etat)||'à indiquer')+(degr(el)?' (évolution)':obsChg(el)?' (observation différente)':''),b:g},{t:el.com,sub:clean1(el.comIn)?'Entrée : '+clean1(el.comIn):''}]}),tit);
   else table([{t:'Élément',w:140},{t:S?'État (sortie)':'État',w:76},{t:'Observations'}],r.els.map(el=>[el.lib,etatLab(el.etat)||'à indiquer',el.com]),tit);
@@ -2772,11 +2774,11 @@ const EDL={
  get steps(){return edlSteps()},
  get newLabel(){return tv('Nouvel état des lieux')},backLabel:'l’état des lieux',folder:'EtatsDesLieux',get creator(){return ONLY==='edl'?'État des lieux - Vitfix':'Attestations faciles - Vitfix'},
  roomPhotos:1,maxPh:60,maxPhRoom:6,roomMax:r=>r==='__cpt'?2*Math.max(1,(d.cpt||[]).length):6,shrinkOpt:{max:1200,q:.7},
- phMine:p=>p.edl===d.edlId,phMeta:room=>({room:room||'',edl:d.edlId,phase:d.phase,date:today}),get phLimit(){return tv('6 photos par pièce et 60 par état des lieux au maximum')},
+ phMine:p=>p.edl===d.edlId&&!(d._phDel||[]).includes(p.id),phMeta:room=>({room:room||'',edl:d.edlId,phase:d.phase,date:today}),get phLimit(){return tv('6 photos par pièce et 60 par état des lieux au maximum')},
  phIntro:()=>'',phBtn:()=>'Prendre une photo',
  get quotaMsg(){return tv('Mémoire pleine : supprimez d’anciens états des lieux ou des photos.')},
  get resetMsg(){return tv('Commencer un nouvel état des lieux, à zéro ? Les réponses, signatures et photos de celui-ci seront effacées : vérifiez que son PDF est enregistré. Les états des lieux d’entrée déjà enregistrés et leurs photos sont conservés.')},
- onReset:()=>{const A=new Set(edlArch().map(a=>a.edlId));return myPh().filter(p=>!A.has(p.edl))},
+ onReset:()=>{const A=new Set(edlArch().map(a=>a.edlId));return photos.filter(p=>p.doc==='edl'&&p.edl===d.edlId&&!A.has(p.edl))},
  recapSkip:[],recapMore:()=>[],recapBefore:edlRecapBefore,recapAfter:edlRecapAfter,actionsTop:1,
  // bas de l'étape 0 : source française en France (inchangée), sources du profil ailleurs, rien tant que le pays est à choisir
  src:()=>edlAChoisir()?'':edlFr()?srcHTML(view):edlSrcHTML(),
