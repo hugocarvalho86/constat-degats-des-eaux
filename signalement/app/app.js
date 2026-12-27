@@ -2024,7 +2024,8 @@ async function shrink(file){
  catch(e){src=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('format d’image non pris en charge'));im.src=URL.createObjectURL(file)})}
  const sc=Math.min(1,1600/Math.max(src.width,src.height)),w=Math.round(src.width*sc),h=Math.round(src.height*sc);
  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(src,0,0,w,h);
- const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));if(!blob)throw new Error('conversion impossible');
+ const u=c.toDataURL('image/jpeg',.82);if(!u.startsWith('data:image/jpeg'))throw new Error('conversion impossible');          // pas toBlob : sur Android, il attend un moment de repos (13 s mesurées)
+ const blob=new Blob([Uint8Array.from(atob(u.slice(u.indexOf(',')+1)),q=>q.charCodeAt(0))],{type:'image/jpeg'});
  return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),blob,w,h,t:Date.now()};
 }
 const phLab=i=>(doc.phLabels||[])[i]||'Photo '+(i+1);
