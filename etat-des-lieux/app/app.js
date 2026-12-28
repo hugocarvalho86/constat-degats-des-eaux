@@ -2458,7 +2458,7 @@ function edlPaysHTML(){
  const vide=d.pays==='',id=edlPays(),sg=!vide&&edlSigne(),open=vide||!!edlPaysOpen;
  return `<div id="edl-pays" style="margin:0 0 14px"><p style="margin:0;font-size:14px">Pays : <b>${vide?'à choisir':esc(paysNom(id))}</b>${sg?' (signé, ne peut plus changer)':vide?'':` — <button type="button" class="link" data-payschg="1" style="padding-left:2px" aria-expanded="${open}" aria-controls="edl-pays-choix">changer</button>`}</p>
  <div id="edl-pays-choix"${open?'':' hidden'}><div class="opts" role="group" aria-label="Pays ou région" style="margin-top:6px">${['fr',...window.EDL_PAYS.ordre].map(v=>`<label class="opt"><input type="radio" name="pays" value="${v}" data-k="pays" data-ty="radio"${!vide&&v===id?' checked':''}${sg?' disabled':''}><span${sg?' style="opacity:.55"':''}>${esc(paysNom(v))}</span></label>`).join('')}</div>
- <small style="display:block;margin-top:6px;color:var(--mute)">Les rappels et le PDF suivent les règles du pays choisi.</small></div>
+ <small style="display:block;margin-top:6px;color:var(--mute)">Les rappels et le PDF suivent les règles du pays choisi.</small></div>${open||id!=='fr'?`<small id="edl-hors" style="display:block;margin-top:6px;color:var(--mute)">Règles non prévues pour la Flandre, la Suisse alémanique et italienne, le Canada hors Québec et les autres pays.</small>`:''}
  ${vide&&edlPaysMsg?`<div class="msg err" role="alert">Choisissez votre pays ou votre région.</div>`:''}</div>`;
 }
 /* Étape 0 hors France : notes du profil à la place des rappels de la loi française. Pays à choisir : aucun rappel de droit.
