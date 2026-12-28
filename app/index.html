@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d0d0d">
+<meta name="theme-color" content="#ffffff">
 <title>Constat dégât des eaux en ligne : remplir et signer | Vitfix</title>
 <link href="fonts/fonts.css" rel="stylesheet">
 <style>
@@ -21,8 +21,6 @@ header{background:#0d0d0d;color:#fff;padding:calc(18px + env(safe-area-inset-top
 body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#0d0d0d;z-index:60}
 header h1{font:800 clamp(22px,5vw,30px)/1.05 Archivo,sans-serif;margin:0 0 4px;text-wrap:balance}
 header p{margin:0;opacity:.85;font-size:14px}
-header{padding-right:max(76px,5vw);border-bottom:0}
-header svg{position:absolute;right:18px;top:calc(18px + env(safe-area-inset-top));width:42px}
 .prog{height:6px;background:rgba(255,255,255,.2);border-radius:6px;margin-top:14px;overflow:hidden}
 .prog i{display:block;height:100%;background:#1D6FE0;border-radius:6px;transition:width .3s}
 main{max-width:640px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
@@ -164,13 +162,14 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .simnote{font-size:12.5px;color:var(--mute);text-align:center;margin:12px 0 0}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
 </style>
+<link rel="stylesheet" href="../menu.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Constat DDE">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="description" content="Outil en ligne : constat amiable dégât des eaux, déclaration de sinistre ou contestation d’indemnisation, signés au doigt, PDF prêt pour l’assureur.">
 <link rel="canonical" href="https://vitfix.fr/app/">
 <meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="Vitfix"><meta property="og:title" content="Constat dégât des eaux en ligne : remplir et signer | Vitfix"><meta property="og:description" content="Outil en ligne : constat amiable dégât des eaux, déclaration de sinistre ou contestation d’indemnisation, signés au doigt, PDF prêt pour l’assureur."><meta property="og:url" content="https://vitfix.fr/app/"><meta property="og:image" content="https://vitfix.fr/images/og-constat.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Goutte d’eau bleue sur fond noir"><meta name="twitter:card" content="summary_large_image">
@@ -211,8 +210,9 @@ setTimeout(function(){if(tcf||ls(KG))return;var c=get();if(c===true)load();else 
 </script><script async src="https://fundingchoicesmessages.google.com/i/pub-5405085918436600?ers=1"></script><script>(function(){function s(){if(!window.frames['googlefcPresent']){if(document.body){var i=document.createElement('iframe');i.style='width:0;height:0;border:none;z-index:-1000;left:-1000px;top:-1000px;';i.style.display='none';i.name='googlefcPresent';document.body.appendChild(i)}else{setTimeout(s,0)}}}s()})();</script><!--/ga-->
 </head>
 <body>
+<div class="vmenu"><div class="in"><a class="vlogo" href="../" aria-label="Vitfix, accueil"><b>VIT</b>FIX</a><a class="lien" href="../modeles-de-lettres/">Lettres</a><a class="lien" href="../#guides">Guides</a><div class="act"><a class="pill" href="../#applications">Applications</a></div></div></div>
+<script>if(/^#p=/.test(location.hash)){const m=document.querySelector('.vmenu');m.querySelector('.vlogo').removeAttribute('href');m.querySelectorAll('.lien,.act').forEach(e=>e.remove())}/* voisin invité : pas de sortie du menu pendant qu’il remplit sa partie */</script>
 <header>
-  <svg viewBox="0 0 100 120" aria-hidden="true"><path d="M50 4C50 4 12 52 12 78a38 38 0 0076 0C88 52 50 4 50 4z" fill="#1D6FE0"/></svg>
   <h1 id="ttl">Constat dégâts des eaux</h1>
   <p id="sub">Formulaire IRSI — 3 exemplaires (A, B, syndic) remplis automatiquement</p>
   <div class="prog"><i id="bar"></i></div>

@@ -1,0 +1,25 @@
+/* Menu blanc et bandeau jaune des outils en ligne, repris de vitfix.io. Chargé après le style de chaque outil.
+   light-dark() suit le color-scheme de l'outil (le Constat reste toujours clair). */
+@font-face{font-family:Montserrat;font-weight:100 900;font-display:swap;src:url(fonts/montserrat-latin.woff2) format("woff2")}
+.vmenu{background:light-dark(#fff,#0d0d0d);border-bottom:1px solid light-dark(#e8e8e4,#3a3a35);padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.vmenu .in{max-width:608px;margin:0 auto;min-height:68px;display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
+.vmenu a{color:light-dark(#444,#e8e8e4);font:500 15px Montserrat,system-ui,sans-serif;text-decoration:none;display:inline-flex;align-items:center;min-height:48px;white-space:nowrap}
+.vmenu a:hover{color:light-dark(#0d0d0d,#fff)}
+.vmenu .vlogo{font-weight:900;font-size:27px;letter-spacing:-.03em;color:light-dark(#0d0d0d,#fff)}
+.vmenu .vlogo b{font-weight:900;color:#ffd600}
+.vmenu .act{margin-left:auto}
+.vmenu .pill,.vmenu .act button{position:relative;margin:0;min-height:40px;padding:0 20px;border:0;border-radius:30px;background:#ffd600;color:#0d0d0d;font:700 14px Montserrat,system-ui,sans-serif;cursor:pointer}
+.vmenu .pill::after,.vmenu .act button::after{content:"";position:absolute;inset:-4px 0}
+.vmenu .pill:hover,.vmenu .act button:hover{background:#ffe030;color:#0d0d0d}
+.vmenu a:focus-visible,.vmenu button:focus-visible{outline:3px solid light-dark(#0d0d0d,#fff);outline-offset:2px}
+@media (max-width:640px){.vmenu .lien{display:none}}
+@media (min-width:360px) and (max-width:640px){.vmenu .act button{white-space:nowrap;padding:0 14px;font-size:13px}}
+/* Bandeau jaune : titre, sous-titre, avancement */
+body::before{background:light-dark(#fff,#0d0d0d)}
+body header{background:#ffd600;color:#0d0d0d;border-bottom:0;padding:20px max(16px,env(safe-area-inset-right),calc(50% - 304px)) 24px max(16px,env(safe-area-inset-left),calc(50% - 304px))}
+header h1{font:900 clamp(24px,6vw,34px)/1.12 Montserrat,system-ui,sans-serif;letter-spacing:-.03em}
+header p{opacity:1;font-size:15px}
+header .prog{background:rgba(13,13,13,.18)}
+header .prog i{background:#0d0d0d}
+header .home-btn{background:#fff;color:#0d0d0d;min-height:48px;padding:0 16px}
+header button:focus-visible{outline:3px solid #0d0d0d;outline-offset:2px}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d0d0d">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#ffffff"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#0d0d0d">
 <title>État des lieux en ligne avec photos, 1er gratuit | Vitfix</title>
 <style>
 /* VOICE: posé, précis, sans jargon — on aide quelqu'un à remplir un papier qui compte
@@ -16,7 +16,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overf
 header{background:var(--main);color:#fff;padding:calc(16px + env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 20px max(5vw,16px,env(safe-area-inset-left));position:relative;overflow:hidden}
 header h1{font:800 clamp(22px,5vw,30px)/1.05 var(--f);margin:0 0 4px;text-wrap:balance}
 header p{margin:0;opacity:.88;font-size:14px}
-header svg{position:absolute;right:-8px;top:-4px;width:110px;opacity:.07}
 .home-btn{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:999px;font:600 14px var(--f);padding:8px 14px;min-height:44px;margin:0 0 10px;cursor:pointer}
 .prog{height:6px;background:rgba(255,255,255,.18);border-radius:6px;margin-top:14px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--acc);border-radius:6px;transition:width .3s}
@@ -122,10 +121,6 @@ details.note ul{margin-top:6px}
 #quota{position:fixed;top:0;left:0;right:0;z-index:50;background:#b42318;color:#fff;font:600 14px/1.35 var(--f);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;text-align:center}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
 main a{color:var(--link);text-decoration-color:var(--uline);text-decoration-thickness:2px;text-underline-offset:2px}
-.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;margin:0 0 12px;position:relative}
-.brand .dot{width:26px;height:26px;border-radius:50%;background:#fff url(data:image/png;base64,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) center/100% no-repeat;color:transparent;font-size:0;display:block}
-.brand .vit{color:var(--brand)}
-header{border-bottom:3px solid var(--acc)}
 /* correctifs-contraste */
 .etats button.on.usage,.etats button.on.mauvais,.etats button.on.na{color:#fff}
 .opt input:checked+span,.steps button.on,.etats button.on:not(.usage):not(.mauvais):not(.na){box-shadow:inset 0 0 0 2px light-dark(#0d0d0d,transparent)}
@@ -135,6 +130,7 @@ header{border-bottom:3px solid var(--acc)}
 .steps button.done{border-color:var(--mute)}
 .btn.pri:focus-visible,.opt input:focus-visible+span,.steps button:focus-visible,.etats button:focus-visible{border-color:var(--focus)}
 </style>
+<link rel="stylesheet" href="../../menu.css">
 <meta name="description" content="Outil en ligne : état des lieux d’entrée ou de sortie pièce par pièce, avec photos, compteurs et clés, signé au doigt par tous. PDF prêt. Premier logement gratuit.">
 <link rel="canonical" href="https://vitfix.fr/etat-des-lieux/app/">
 <link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -176,9 +172,8 @@ setTimeout(function(){if(tcf||ls(KG))return;var c=get();if(c===true)load();else 
 </script><script async src="https://fundingchoicesmessages.google.com/i/pub-5405085918436600?ers=1"></script><script>(function(){function s(){if(!window.frames['googlefcPresent']){if(document.body){var i=document.createElement('iframe');i.style='width:0;height:0;border:none;z-index:-1000;left:-1000px;top:-1000px;';i.style.display='none';i.name='googlefcPresent';document.body.appendChild(i)}else{setTimeout(s,0)}}}s()})();</script><!--/ga-->
 </head>
 <body>
+<div class="vmenu"><div class="in"><a class="vlogo" href="../../" aria-label="Vitfix, accueil"><b>VIT</b>FIX</a><a class="lien" href="../../modeles-de-lettres/">Lettres</a><a class="lien" href="../../#guides">Guides</a><a class="lien" href="../../#applications">Applications</a><div class="act"></div></div></div>
 <header>
-  <div class="brand"><span class="dot" aria-hidden="true">V</span><span><span class="vit">Vit</span>fix</span></div>
-  <svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M23 4h44a5 5 0 0 1 5 5v87H18V9a5 5 0 0 1 5-5zM29 13a2 2 0 0 0-2 2v81h36V15a2 2 0 0 0-2-2z"/><circle cx="52" cy="52" r="4" fill="#fff"/><circle cx="74" cy="74" r="27" fill="#0d0d0d"/><circle cx="74" cy="74" r="22" fill="#fff"/><path d="M65 74 l6.5 6.5 l12 -13" fill="none" stroke="#0d0d0d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <button class="home-btn" id="home" type="button" hidden>‹ Documents</button>
   <h1 id="title">État des lieux</h1>
   <p id="sub">Entrée ou sortie, pièce par pièce, signé par tous</p>
