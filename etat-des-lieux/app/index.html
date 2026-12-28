@@ -140,7 +140,7 @@ window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
 gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',wait_for_update:500});
 (function(){var ID='G-39G5EPBGQ5',on=false,inj=false;
 /* GA chargé seulement après accord. cookie_update:false : le cookie _ga n'est pas prolongé à chaque visite (13 mois au plus). */
-function load(){if(on)return;on=true;gtag('consent','update',{analytics_storage:'granted'});if(inj)return;inj=true;var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+ID;document.head.appendChild(s);gtag('js',new Date());gtag('config',ID,{allow_google_signals:false,allow_ad_personalization_signals:false,cookie_expires:34128000,cookie_update:false})}
+function load(){if(on)return;on=true;gtag('consent','update',{analytics_storage:'granted'});if(inj)return;inj=true;var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+ID;document.head.appendChild(s);gtag('js',new Date());var O={allow_google_signals:false,allow_ad_personalization_signals:false,cookie_expires:34128000,cookie_update:false};gtag('config',ID,O);/* profil Analytics propre à l'outil */gtag('config','G-9SE0KM5Q04',O)}
 /* Retrait : consentement refusé, cookies _ga effacés, page rechargée pour couper gtag.js */
 function stop(){gtag('consent','update',{analytics_storage:'denied'});wipe();if(inj)location.reload()}
 var tcf=false,K='vf_audience',KG='vf_tcf',MAX=183*864e5;
