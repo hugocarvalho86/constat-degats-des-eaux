@@ -23,3 +23,5 @@ header .prog{background:rgba(13,13,13,.18)}
 header .prog i{background:#0d0d0d}
 header .home-btn{background:#fff;color:#0d0d0d;min-height:48px;padding:0 16px}
 header button:focus-visible{outline:3px solid #0d0d0d;outline-offset:2px}
+/* Petit téléphone : logo et bouton long (« Compte / Mes logements ») sur la même ligne */
+@media (max-width:400px){.vmenu .in{gap:0 8px}.vmenu .act button{padding:0 10px;font-size:12.5px}}
